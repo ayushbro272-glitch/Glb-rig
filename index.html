@@ -1,0 +1,800 @@
+<!doctype html><html lang="hi"><head><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GLB रिग कारखाना</title>
+<meta name="claude:search" content="Phone-friendly GLB rigging tool in Hindi. Pick a .glb model, drag joint points onto it, add blocks and shapes, preview animations and download a rigged .glb as a zip. Works in landscape.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e8eef0;--fg:#14262e;--card:#fff;--a:#f2b705;--l:#b9c8ce;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10222b;--fg:#e8eef0;--card:#1a323e;--l:#355260;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10222b;--fg:#e8eef0;--card:#1a323e;--l:#355260;color-scheme:dark}
+html,body{height:100%;margin:0}body{background:var(--bg);color:var(--fg);font:500 16px 'Baloo 2',sans-serif;display:flex;flex-direction:column}
+*{box-sizing:border-box}[hidden]{display:none!important}
+button{font:inherit;background:var(--card);color:var(--fg);border:2px solid var(--l);border-radius:8px;padding:8px 12px}
+.go{background:var(--a);border-color:var(--a);color:#14262e;font-weight:700}
+#home{overflow:auto;padding:24px;max-width:440px;margin:auto;width:100%}#home button{display:block;width:100%;margin:10px 0;padding:16px;text-align:left;font-size:20px;border-left:10px solid var(--a)}
+#work{flex:1;display:flex;flex-direction:column;min-height:0}#view{flex:1;position:relative;min-height:0;overflow:hidden;touch-action:none}
+canvas{display:block}.dot{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--a);border:3px solid #14262e;touch-action:none}
+.dot span{position:absolute;left:24px;top:0;white-space:nowrap;font-size:12px;background:#14262e;color:#fff;padding:0 5px;border-radius:4px;pointer-events:none}
+.bar{display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px;align-items:center}input[type=range]{flex:1}#msg{padding:4px 10px;font-size:14px}
+#panel{display:contents}.top{order:-1}
+#panel2{display:contents}
+#work button{padding:4px 7px;font-size:12px;border-width:1px;line-height:1.3}#work .bar{gap:4px;padding:3px 5px}#work label,#work #msg{font-size:11px}
+#fs{font-size:11px;padding:3px 6px}
+@media(orientation:landscape){#work{flex-direction:row}#panel,#panel2{display:block;width:180px;flex:none;overflow:auto;padding-bottom:30px}#panel{order:-1}#panel2:empty{display:none}}
+</style></head><body>
+<div id="warn" style="padding:12px;background:#ffd54f;color:#000;text-align:center">बटन नहीं दिख रहे? फ़ाइल को WhatsApp के अंदर नहीं, <b>Chrome</b> में खोलें और इंटरनेट चालू रखें।</div>
+<div id="home"><h1>GLB रिग कारखाना</h1><p>क्या रिग करना है?</p><div id="cats"></div><hr><h2>फ़ाइल छोटी करो</h2><p><label for="tex">टेक्सचर कितना रखें: <output id="tv">100%</output></label><input id="tex" type="range" min="0" max="100" step="5" value="100" style="width:100%" oninput="tv.textContent=this.value+'%'"></p>
+<p><label for="keep">त्रिभुज कितने रखें: <output id="kv">100%</output></label><input id="keep" type="range" min="20" max="100" step="5" value="100" style="width:100%" oninput="kv.textContent=this.value+'%'"></p>
+<button id="pickmany">कई GLB फ़ाइलें चुनो</button><p id="smsg" role="status" style="white-space:pre-line"></p><button id="save" class="go" hidden>ZIP डाउनलोड करो</button><input id="many" type="file" multiple hidden></div>
+<div id="work" hidden>
+<div id="panel">
+<div class="bar top"><button id="back">वापस</button><button id="change">Change File</button><button id="blk" class="go">ब्लॉक जोड़ो</button><button data-v="f">सामने</button><button data-v="s">बगल</button><button data-v="t">ऊपर</button></div>
+<div id="view"></div><div id="msg" role="status"></div>
+<div id="edit" class="bar"><button id="addp" class="go" hidden>+ पॉइंट जोड़ो</button><button id="rm">पॉइंट हटाओ</button><button id="res">सब वापस लाओ</button><span id="wbox" class="bar" style="width:100%"><button class="go" id="auto">Auto Rig</button><button id="abr" class="go">ऑटो ब्रश</button><button id="br">ब्रश</button><button id="un">Undo</button><button id="hb">हैंडल रंगो</button><button id="ru">रबड़</button><button id="th">आर-पार</button><label for="bs">ब्रश का साइज़</label><input id="bs" type="range" min="8" max="50" step="2" value="20"><label for="wid">पहिये की मोटाई</label><input id="wid" type="range" min="0.1" max="1.2" step="0.02" value="0.5"></span><label for="rad">हिस्से का घेरा</label><input id="rad" type="range" min="0.02" max="0.45" step="0.01"><button class="go" id="done">Done</button></div>
+<div id="test" hidden><div class="bar" id="anims"></div><div class="bar" id="xyz" hidden></div><div class="bar"><button id="again">Edit Points</button><button class="go" id="dl">Download GLB</button></div></div>
+</div>
+</div>
+<input id="file" type="file" hidden>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/GLTFExporter.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+window.createImageBitmap=undefined;
+const $=i=>document.getElementById(i),V=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V(0,1,0);
+// पॉइंट: [id, नाम, parent, लंबाई, चौड़ाई, ऊँचाई] (0..1)
+const CATS={
+car:{n:'Car',r:.14,p:[['wheel_FL','आगे बायाँ',null,.82,0,.18],['wheel_FR','आगे दायाँ',null,.82,1,.18],['wheel_RL','पीछे बायाँ',null,.18,0,.18],['wheel_RR','पीछे दायाँ',null,.18,1,.18]]},
+bike:{n:'Bike',r:.2,p:[['handle','हैंडल',null,.7,.5,.85],['wheel_front','आगे का पहिया','handle',.85,.5,.25],['wheel_back','पीछे का पहिया',null,.15,.5,.25]]},
+door:{n:'Door',r:.06,p:[['hinge','कब्ज़ा',null,0,.5,.5],['edge','दरवाज़े का किनारा','hinge',1,.5,.5]]},
+other:{n:'Other Vehicle (JCB/Truck)',r:.15,p:[['boom','आर्म की जड़',null,.5,.5,.6],['arm','बीच का जोड़','boom',.75,.5,.8],['bucket','बाल्टी','arm',.95,.5,.3],['extra','अतिरिक्त हिस्सा',null,.2,.5,.7]]},
+man:{n:'Character',r:.3,p:[['hips','कमर',null,.5,.5,.52],['chest','छाती','hips',.5,.5,.7],['head','सिर','chest',.5,.5,.9]]}};
+[['L','बायाँ',1],['R','दायाँ',-1]].forEach(([s,n,d])=>{const w=x=>.5+d*x;CATS.man.p.push(['shoulder_'+s,n+' कंधा','chest',.5,w(.13),.79],['elbow_'+s,n+' कोहनी','shoulder_'+s,.5,w(.3),.78],['hand_'+s,n+' हाथ','elbow_'+s,.5,w(.45),.78],['leg_'+s,n+' कूल्हा','hips',.5,w(.08),.48],['knee_'+s,n+' घुटना','leg_'+s,.5,w(.09),.27],['foot_'+s,n+' पैर','knee_'+s,.5,w(.1),.04])});
+
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.01,1e5),rn=new THREE.WebGLRenderer({antialias:true,alpha:true});
+rn.outputEncoding=THREE.sRGBEncoding;rn.setPixelRatio(Math.min(devicePixelRatio,1.25));$('view').appendChild(rn.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x445566,1.2));const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(2,4,3);scene.add(sun);
+const orbit=new THREE.OrbitControls(cam,rn.domElement);
+let cat,model,rig,pts=[],box,size,clips=[],mixer,bones={};
+const say=t=>$('msg').textContent=t;
+for(const k in CATS){const b=document.createElement('button');b.textContent=CATS[k].n;b.onclick=()=>{cat=k;$('file').value='';$('file').click()};$('cats').appendChild(b)}
+$('change').onclick=()=>{$('file').value='';$('file').click()};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;window.fname=f.name;
+ $('home').hidden=true;$('work').hidden=false;clear();say('फ़ाइल खुल रही है…');
+ if(!/\.glb$/i.test(f.name))return say('यह .glb फ़ाइल नहीं है। Change File दबाओ।');
+ try{const g=await new Promise(async(ok,no)=>new THREE.GLTFLoader().parse(await f.arrayBuffer(),'',ok,no));
+ model=g.scene;scene.add(model);model.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(model);size=box.getSize(V());start()}
+ catch(err){say('फ़ाइल नहीं खुली (खराब या compressed GLB)। दूसरी फ़ाइल चुनो।')}};
+let parts=[],skip=new Set(),del=false,glow=null;
+const act=()=>pts.filter(p=>!p.off),isW=p=>p.id.startsWith('wheel');
+const side=()=>size.x>=size.z?V(0,0,1):V(1,0,0);
+function world(o,i,v){const g=o.geometry,k=g.index?g.index.getX(i):i;v.fromBufferAttribute(g.attributes.position,k);if(o.isSkinnedMesh)o.boneTransform(k,v);return v.applyMatrix4(o.matrixWorld)}
+// जुड़े हुए टुकड़े पहचानो, ताकि पकड़ने वाला लोहा अलग हो सके
+function prep(){grab.clear();parts=[];skip.clear();let base=0;const eps=Math.max(size.x,size.y,size.z)*1e-5;
+ model.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,n=g.index?g.index.count:g.attributes.position.count,pos=new Float32Array(n*3),up=[],map=new Map(),id=new Int32Array(n),v=V();
+  const find=a=>{while(up[a]!==a)a=up[a]=up[up[a]];return a};
+  for(let i=0;i<n;i++){world(o,i,v).toArray(pos,i*3);const k=Math.round(v.x/eps)+','+Math.round(v.y/eps)+','+Math.round(v.z/eps);if(!map.has(k)){map.set(k,up.length);up.push(up.length)}id[i]=map.get(k)}
+  for(let i=0;i<n;i+=3){up[find(id[i+1])]=find(id[i]);up[find(id[i+2])]=find(id[i])}
+  const tri=new Int32Array(n/3);for(let t=0;t<n/3;t++)tri[t]=base+find(id[t*3]);base+=up.length;parts.push({o,pos,tri,cut:new Uint8Array(n/3),hand:new Uint8Array(n/3)})})}
+function mid(a,t){return V((a[t*9]+a[t*9+3]+a[t*9+6])/3,(a[t*9+1]+a[t*9+4]+a[t*9+7])/3,(a[t*9+2]+a[t*9+5]+a[t*9+8])/3)}
+function inWheel(c,p){const d=c.clone().sub(p.pos),l=d.dot(p.axis||side());return Math.abs(l)<=(p.half||R()*+$('wid').value)&&Math.sqrt(Math.max(0,d.lengthSq()-l*l))<=(p.rad||R())}
+// टायर खोजो: ज़मीन को छूता सबसे पूरा गोला, और उसकी असली चौड़ाई
+function fit(p){const X=size.x>=size.z,U=X?'x':'z',W=X?'z':'x',L=size[U],near=size[W]*(cat==='car'?.18:.3),all=[];
+ parts.forEach(m=>{for(let i=0;i<m.pos.length;i+=3){const v={u:m.pos[i+(X?0:2)],y:m.pos[i+1],w:m.pos[i+(X?2:0)]};if(Math.abs(v.u-p.pos[U])<L*.35&&Math.abs(v.w-p.pos[W])<near)all.push(v)}});
+ const step=Math.max(1,Math.floor(all.length/8000)),pts2=all.filter((_,i)=>i%step===0);let best=null;
+ for(let du=-.1;du<=.1001;du+=.01){const u=p.pos[U]+du*L;let y0=Infinity;pts2.forEach(v=>{if(Math.abs(v.u-u)<L*.03&&v.y<y0)y0=v.y});if(y0>box.min.y+size.y*.12)continue;
+  for(let R2=L*.09;R2<=L*.24;R2+=L*.005){const bins=new Uint8Array(72);let hit=0;const lo=(R2*.95)**2,hi=(R2*1.01)**2;
+   for(const v of pts2){const a=v.u-u,b=v.y-y0-R2,d=a*a+b*b;if(d>=lo&&d<=hi){bins[Math.floor((Math.atan2(b,a)+Math.PI)/6.2832*72)%72]=1;hit++}}
+   let n=0;for(const x of bins)n+=x;const score=n+Math.min(.9,hit/pts2.length);if(!best||score>best.score)best={score,n,u,y:y0+R2,y0,R:R2}}}
+ if(!best||best.n<40)return false;
+ // पहिये का तिरछापन (मुड़ा या झुका हुआ) नापो: निचले आधे टायर पर समतल बैठाओ
+ const {u:cu,y:cy,R:cr}=best;let ring=all.filter(v=>{const r=Math.hypot(v.u-cu,v.y-cy);return r>cr*.75&&r<cr*1.03&&v.y<cy+cr*.2}),c=[p.pos[W],0,0];
+ const res=v=>v.w-c[0]-c[1]*(v.u-cu)-c[2]*(v.y-cy);
+ let use=ring;for(let it=0;it<5;it++){const M=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+  for(const v of use){const x=[1,v.u-cu,v.y-cy];for(let i=0;i<3;i++){for(let j=0;j<3;j++)M[i][j]+=x[i]*x[j];M[i][3]+=x[i]*v.w}}
+  for(let i=0;i<3;i++)for(let k=0;k<3;k++)if(k!==i&&M[i][i]){const q=M[k][i]/M[i][i];for(let j=0;j<4;j++)M[k][j]-=q*M[i][j]}
+  c=M.map((r,i)=>r[i]?r[3]/r[i]:0);const sd=Math.sqrt(use.reduce((t,v)=>t+res(v)**2,0)/use.length);use=ring.filter(v=>Math.abs(res(v))<=sd*2.2+1e-9)}
+ const norm=Math.hypot(1,c[1],c[2]),d=use.map(v=>Math.abs(res(v))/norm).sort((x,y)=>x-y);
+ p.axis=V(0,0,0);p.axis[U]=-c[1]/norm;p.axis.y=-c[2]/norm;p.axis[W]=1/norm;
+ p.pos[U]=cu;p.pos.y=cy;p.pos[W]=c[0];p.rad=cr*1.05;p.half=(d[Math.floor(d.length*.98)]||cr*.2)*1.2;return true}
+// जो टुकड़ा लगभग पूरा पहिये के अंदर है, उसे पूरा ले लो ताकि कुछ हवा में न छूटे
+let grab=new Map();
+function whole(){grab=new Map();const W=act().filter(isW),n=new Map();
+ parts.forEach(m=>m.tri.forEach((id,t)=>{const c=mid(m.pos,t),k=W.findIndex(p=>inWheel(c,p));let e=n.get(id);if(!e)n.set(id,e=[0,W.map(()=>0)]);e[0]++;if(k>=0)e[1][k]++}));
+ n.forEach(([t,h],id)=>h.forEach((x,k)=>{if(x>t*.85)grab.set(id,W[k])}))}
+const owner=(c,p,id)=>grab.has(id)?grab.get(id)===p:inWheel(c,p);
+function greens(){if(green){scene.remove(green);green.geometry.dispose();green=null}if(!model||!model.parent)return;const out=[];parts.forEach(m=>(rub&&!hm?m.cut:m.hand).forEach((h,t)=>{if(h)for(let i=0;i<9;i++)out.push(m.pos[t*9+i])}));
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(out,3));green=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:rub&&!hm?0x2979ff:0x00c853,transparent:true,opacity:.6,depthTest:!thru,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:THREE.DoubleSide}));scene.add(green)}
+function preview(){greens();if(glow){scene.remove(glow);glow.geometry.dispose();glow=null}const w=act().filter(isW);if(!w.length||!model.parent)return;const out=[];
+ parts.forEach(m=>m.tri.forEach((id,t)=>{if(skip.has(id)||m.cut[t])return;const c=mid(m.pos,t);if(w.some(p=>owner(c,p,id)))for(let i=0;i<9;i++)out.push(m.pos[t*9+i])}));
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(out,3));glow=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xff3d00,transparent:true,opacity:.6,depthTest:false,side:THREE.DoubleSide}));scene.add(glow)}
+function mode(on){del=on;$('rm').classList.toggle('go',on);say(on?'जिस पॉइंट को हटाना है उसे दबाओ।':'आगे और पीछे के पॉइंट टायर के बीच में रखो, फिर Auto Rig दबाओ।')}
+$('addp').onclick=()=>{if(cat!=='door'||!model)return;brush(false);mode(false);
+ const n=pts.filter(p=>p.id.startsWith('hinge')).length+1,X=size.x>=size.z,b=box.min,l=((n-1)%3)*.3+.1,w=n%2?.95:.05;
+ [['hinge'+n,'कब्ज़ा '+n,null,l],['edge'+n,'किनारा '+n,'hinge'+n,l+.25]].forEach(([id,name,parent,u])=>{
+  const pos=X?V(b.x+u*size.x,b.y+.5*size.y,b.z+w*size.z):V(b.x+w*size.x,b.y+.5*size.y,b.z+u*size.z);
+  const el=document.createElement('div');el.className='dot';el.innerHTML='<span></span>';el.firstChild.textContent=name;$('view').appendChild(el);
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({color:0xf2b705,wireframe:true,transparent:true,opacity:.25}));scene.add(ball);
+  const p={id,name,parent,pos,el,ball};pts.push(p);drag(p)});
+ radius();view('t');say('नया कब्ज़ा '+n+' और किनारा '+n+' आ गया। दोनों को दरवाज़े के सिरों पर खींचो।')};
+$('rm').onclick=()=>{brush(false);mode(!del)};
+let erase=false,paint=false,hist=[],stroke;
+let hm=false,green=null,rub=false;
+function brush(on){if(!on)hm=false;rub=false;$('ru').classList.remove('go');$('hb').classList.toggle('go',hm);erase=on;paint=false;orbit.enableRotate=!on;pts.forEach(p=>p.el.hidden=on||p.off);$('br').classList.toggle('go',on)}
+$('hb').onclick=()=>{mode(false);hm=!hm;brush(hm);$('br').classList.remove('go');show(!hm);if(hm)say('हैंडल, ग्रिप और शीशे पर उंगली फेरकर हरा करो। दोनों तरफ़ से रंगो।');preview()};
+$('ru').onclick=()=>{if($('edit').hidden)return;if(!erase){mode(false);hm=false;brush(true);show(true)}rub=!rub;$('ru').classList.toggle('go',rub);preview();say(rub?(hm?'जहाँ से हरा रंग हटाना है वहाँ उंगली फेरो।':'नीला हिस्सा मिटाया हुआ है। उस पर उंगली फेरकर वापस लाओ।'):'रबड़ बंद।')};
+$('br').onclick=()=>{mode(false);const on=!erase||hm;hm=false;brush(on);show(true);if(erase)say('जो लोहा नहीं घूमना चाहिए उस पर उंगली फेरो; सामने की परत हटेगी। मॉडल घुमाने के लिए ब्रश बंद करो।');preview()};
+$('un').onclick=()=>{(hist.pop()||[]).forEach(([m,t,k,old])=>m[k][t]=old);show(!hm);preview()};
+// सिर्फ़ सामने वाली परत हटती है; असली मॉडल नहीं बदलता, सिर्फ़ दिखावट
+function show(on){parts.forEach(m=>{if(on){if(!m.view){m.orig=m.o.geometry;m.view=m.orig.index?m.orig.toNonIndexed():m.orig.clone();m.base=m.view.attributes.position.clone();
+   if(m.base.isInterleavedBufferAttribute){const a=new THREE.BufferAttribute(new Float32Array(m.base.count*3),3);for(let i=0;i<m.base.count;i++)a.setXYZ(i,m.base.getX(i),m.base.getY(i),m.base.getZ(i));m.base=a;m.view.setAttribute('position',a.clone())}}
+  const p=m.view.attributes.position;p.array.set(m.base.array);const k=p.itemSize;m.cut.forEach((c,t)=>{if(c)for(let j=1;j<3;j++)for(let q=0;q<k;q++)p.array[(t*3+j)*k+q]=p.array[t*3*k+q]});p.needsUpdate=true;m.o.geometry=m.view}
+ else if(m.view)m.o.geometry=m.orig})}
+const ink=document.createElement('canvas'),ig=ink.getContext('2d');ink.style.cssText='position:absolute;left:0;top:0;pointer-events:none';$('view').appendChild(ink);
+let trail=[],snap=null;const CELL=3,BOX=40;
+// उंगली रखते ही "सामने की परत" की तस्वीर एक बार ली जाती है; पूरे स्ट्रोक में वही रहती है
+// GPU से पहचान: हर त्रिभुज को अलग रंग में बनाकर देखो कि स्क्रीन के हर पिक्सेल पर कौन सा सामने है
+let pick3=null,target=null,lastGreen=0;const SS=2,pickScene=new THREE.Scene();
+function buildPick(){if(pick3&&pick3.userData.of===parts)return;if(pick3){pickScene.remove(pick3);pick3.geometry.dispose()}
+ const n=parts.reduce((t,m)=>t+m.cut.length,0),base=new Float32Array(n*9),col=new Uint8Array(n*9),ref=[];let id=0;
+ parts.forEach(m=>{base.set(m.pos,id*9);for(let t=0;t<m.cut.length;t++,id++){ref.push([m,t]);const c=id+1;for(let j=0;j<3;j++)col.set([c&255,c>>8&255,c>>16&255],id*9+j*3)}});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(base.slice(),3));g.setAttribute('color',new THREE.BufferAttribute(col,3,true));
+ pick3=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false}));pick3.frustumCulled=false;pick3.userData={of:parts,base,ref};pickScene.add(pick3)}
+let thru=false;$('th').onclick=()=>{thru=!thru;$('th').classList.toggle('go',thru);greens();say(thru?'आर-पार चालू: घेरे के नीचे की सारी परतें पकड़ी जाएँगी।':'आर-पार बंद: सिर्फ़ सामने वाली परत।')};
+// उंगली रखते समय एक बार तस्वीर; पूरे स्ट्रोक में वही, इसलिए पीछे की परत नहीं छिलती
+function shot(){buildPick();const {base,ref}=pick3.userData;
+ if(thru){const w=rn.domElement.clientWidth,h=rn.domElement.clientHeight,q=V(),pts2d=new Float32Array(ref.length*2);ref.forEach(([m,t],i)=>{q.copy(mid(m.pos,t)).project(cam);pts2d[i*2]=(q.x+1)/2*w;pts2d[i*2+1]=(1-q.y)/2*h});return {ref,pts2d}}
+ const p=pick3.geometry.attributes.position;p.array.set(base);
+ if(!hm)ref.forEach(([m,t],i)=>{if(!!m.cut[t]!==rub)p.array.fill(0,i*9,i*9+9)});p.needsUpdate=true;
+ const W=rn.domElement.clientWidth*SS,H=rn.domElement.clientHeight*SS;if(!target)target=new THREE.WebGLRenderTarget(W,H);target.setSize(W,H);
+ const px=new Uint8Array(W*H*4);rn.setRenderTarget(target);rn.clear();rn.render(pickScene,cam);rn.readRenderTargetPixels(target,0,0,W,H,px);rn.setRenderTarget(null);return {px,W,H,ref}}
+// घेरे के नीचे जो दिख रहा है वही चुना जाता है
+function wipe(a,b){const rad=+$('bs').value*SS,{px,W,H,ref,pts2d}=snap,found=new Set(),len=Math.hypot(b.x-a.x,b.y-a.y)*SS,steps=Math.max(1,Math.ceil(len/(rad/3)));
+ if(pts2d){const R2=+$('bs').value,dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;for(let i=0;i<ref.length;i++){const x=pts2d[i*2],y=pts2d[i*2+1],u=l?Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/l)):0;if(Math.hypot(x-a.x-u*dx,y-a.y-u*dy)<=R2)found.add(i)}}
+ else for(let s=0;s<=steps;s++){const cx=Math.round((a.x+(b.x-a.x)*s/steps)*SS),cy=Math.round((a.y+(b.y-a.y)*s/steps)*SS);
+  for(let y=Math.max(0,cy-rad);y<=Math.min(H-1,cy+rad);y++){const half=Math.floor(Math.sqrt(rad*rad-(y-cy)**2));
+   for(let x=Math.max(0,cx-half);x<=Math.min(W-1,cx+half);x++){const i=((H-1-y)*W+x)*4,id=px[i]|px[i+1]<<8|px[i+2]<<16;if(id)found.add(id-1)}}}
+ const dirty=new Set(),k=hm?'hand':'cut';
+ found.forEach(id=>{const [m,t]=ref[id],arr=m[k];if(!!arr[t]!==rub)return;stroke.push([m,t,k,arr[t]]);arr[t]=rub?0:1;if(hm)return;
+  const p=m.view.attributes.position,z=p.itemSize;for(let j=0;j<3;j++)for(let q=0;q<z;q++){const at=(t*3+j)*z+q;p.array[at]=rub?m.base.array[at]:p.array[t*3*z+q]}dirty.add(p)});
+ dirty.forEach(p=>p.needsUpdate=true);
+ // हरा रंग उंगली के साथ-साथ दिखे
+ if((hm||rub)&&found.size&&performance.now()-lastGreen>100){greens();lastGreen=performance.now()}}
+const at=e=>{const r=rn.domElement.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
+// एक उंगली = ब्रश, दो उंगली = ज़ूम / खिसकाना
+const fingers=new Set();let wait=null;
+function begin(){const p=wait;wait=null;paint=true;stroke=[];hist.push(stroke);snap=shot();if(glow&&!hm)glow.visible=false;trail=[p];wipe(p,p)}
+function finish(){if(!paint)return;paint=false;snap=null;trail=[];hm?greens():preview()}
+// दूसरी उंगली आते ही अधूरा स्ट्रोक वापस
+function cancel(){wait=null;if(!paint)return;(hist.pop()||[]).forEach(([m,t,k,old])=>m[k][t]=old);show(!hm);finish()}
+rn.domElement.addEventListener('pointerdown',e=>{fingers.add(e.pointerId);if(!erase)return;if(fingers.size>1)return cancel();wait=at(e)});
+rn.domElement.addEventListener('pointermove',e=>{if(fingers.size!==1||!fingers.has(e.pointerId))return;const p=at(e);
+ if(wait){if(Math.hypot(p.x-wait.x,p.y-wait.y)<8)return;begin()}
+ if(!paint)return;const l=trail[trail.length-1];if(Math.hypot(p.x-l.x,p.y-l.y)<4)return;trail.push(p);wipe(l,p)});
+['pointerup','pointercancel'].forEach(n=>addEventListener(n,e=>{if(!fingers.delete(e.pointerId))return;if(wait){if(n==="pointerup")begin();wait=null}finish()}));
+// काला निशान और कोने वाला ज़ूम
+let drawn='';function overlay(w,h){const tag=paint&&trail.length?trail.length+':'+w+':'+h:'';if(tag===drawn)return;drawn=tag;if(ink.width!==w||ink.height!==h){ink.width=w;ink.height=h}ig.clearRect(0,0,w,h);if(!paint||!trail.length)return;
+ const rad=+$('bs').value,p=trail[trail.length-1];ig.lineCap=ig.lineJoin='round';ig.lineWidth=rad*2;ig.strokeStyle='rgba(0,0,0,.2)';ig.beginPath();ig.moveTo(trail[0].x,trail[0].y);trail.forEach(q=>ig.lineTo(q.x,q.y));ig.stroke();
+ const S=Math.min(150,w*.4),Z=2.5,x=p.x>w/2?6:w-S-6,y=6,k=rn.getPixelRatio();
+ ig.lineWidth=2;ig.strokeStyle='#fff';ig.beginPath();ig.arc(p.x,p.y,rad,0,7);ig.stroke();ig.save();ig.beginPath();ig.rect(x,y,S,S);ig.clip();ig.fillStyle='#e8eef0';ig.fill();
+ ig.drawImage(rn.domElement,(p.x-S/Z/2)*k,(p.y-S/Z/2)*k,S/Z*k,S/Z*k,x,y,S,S);
+ ig.lineWidth=2;ig.strokeStyle='#000';ig.beginPath();ig.arc(x+S/2,y+S/2,rad*Z,0,7);ig.stroke();ig.restore();ig.strokeRect(x,y,S,S)}
+$('res').onclick=()=>{pts.forEach(p=>{p.off=false;p.el.hidden=false});skip.clear();parts.forEach(m=>{m.cut.fill(0);m.hand.fill(0)});show(true);hist=[];brush(false);mode(false);radius()};
+$('abr').onclick=()=>{mode(false);hm=false;brush(false);say('टायर छोड़कर बाकी मिटा रहा हूँ…');setTimeout(()=>{
+ const w=act().filter(isW),bad=w.filter(p=>!p.rad&&!fit(p));
+ if(bad.length){radius();return say('टायर नहीं मिला। पॉइंट टायर के बीच में रखकर फिर दबाओ।')}
+ const st=[],v=V();
+ // हर पहिये में सिर्फ़ टायर: बाहरी घेरा, और टायर जितनी ही चौड़ाई
+ const T=w.map(p=>{const ax=(p.axis||side()).clone().normalize(),R0=p.rad?p.rad/1.05:R(),ls=[];
+  const rl=(a,i)=>{v.fromArray(a,i).sub(p.pos);const l=v.dot(ax);return [Math.sqrt(Math.max(0,v.lengthSq()-l*l)),Math.abs(l)]};
+  parts.forEach(m=>{for(let i=0;i<m.pos.length;i+=3){const [r,l]=rl(m.pos,i);if(r>R0*.9&&r<R0*1.02&&l<=(p.half||R0*.5))ls.push(l)}});
+  ls.sort((a,b)=>a-b);const half=(ls[Math.floor(ls.length*.9)]||R0*.2)*1.08;
+  return (a,i)=>{const [r,l]=rl(a,i);return r>R0*.62&&r<R0*1.04&&l<=half}});
+ parts.forEach(m=>m.cut.forEach((old,t)=>{const c=T.some(f=>f(m.pos,t*9)&&f(m.pos,t*9+3)&&f(m.pos,t*9+6))?0:1;if(old!==c){st.push([m,t,'cut',old]);m.cut[t]=c}}));
+ hist.push(st);show(true);radius();grab.clear();preview();say('सिर्फ़ टायर बचे हैं। गड़बड़ हो तो Undo या रबड़ दबाओ।')},50)};
+$('auto').onclick=()=>{mode(false);say('टायर खोज रहा हूँ…');setTimeout(()=>{const w=act().filter(isW),bad=w.filter(p=>!fit(p));
+ if(bad.length){radius();return say('टायर नहीं मिला: '+bad.map(p=>p.el.textContent).join(', ')+'। पॉइंट टायर के बीच में रखकर फिर Auto Rig दबाओ।')}
+ whole();radius();$('done').onclick()},50)};
+let down;rn.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+rn.domElement.addEventListener('pointerup',e=>{if(erase||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6||$('edit').hidden||!act().some(isW))return;
+ const r=rn.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);
+ const h=ray.intersectObject(model,true)[0];if(!h)return;const m=parts.find(x=>x.o===h.object);if(!m)return;const id=m.tri[h.faceIndex];skip.has(id)?skip.delete(id):skip.add(id);preview()});
+function clear(){if(green){scene.remove(green);green=null}show(false);parts=[];if(glow){scene.remove(glow);glow=null}del=false;$('rm').classList.remove('go');brush(false);hist=[];[model,rig,...pts.map(p=>p.ball)].forEach(o=>o&&scene.remove(o));pts.forEach(p=>p.el.remove());pts=[];model=rig=mixer=null;$('edit').hidden=false;$('test').hidden=true}
+function start(){const alongX=size.x>=size.z&&cat!=='man';
+ for(const [id,name,parent,l,w,h] of CATS[cat].p){
+  const b=box.min,pos=alongX?V(b.x+l*size.x,b.y+h*size.y,b.z+(1-w)*size.z):V(b.x+w*size.x,b.y+h*size.y,b.z+l*size.z);
+  const el=document.createElement('div');el.className='dot';el.innerHTML='<span></span>';el.firstChild.textContent=name;$('view').appendChild(el);
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({color:0xf2b705,wireframe:true,transparent:true,opacity:.25}));scene.add(ball);
+  const p={id,name,parent,pos,el,ball};pts.push(p);drag(p)}
+ prep();setTimeout(()=>say($('msg').textContent+' (मॉडल: '+parts.reduce((t,m)=>t+m.cut.length,0).toLocaleString('en-IN')+' त्रिभुज)'));$('hb').hidden=cat!=='bike';$('addp').hidden=cat!=='door';$('wbox').hidden=!act().some(isW);$('auto').hidden=!act().some(isW);$('rad').value=CATS[cat].r;radius();view('s');say(act().some(isW)?'हर पहिये का पॉइंट उसके टायर के बीच में रखो, फिर Auto Rig दबाओ।':'पीले पॉइंट को उंगली से खींचकर सही जगह छोड़ो।')}
+const R=()=>+$('rad').value*Math.max(size.x,size.y,size.z);
+function radius(){pts.forEach(p=>{p.ball.scale.setScalar(p.rad||R());p.ball.visible=!p.off&&p.id!=='handle'&&!['man','door'].includes(cat)});preview()}
+$('rad').oninput=$('wid').oninput=()=>{pts.forEach(p=>p.rad=p.half=p.axis=0);grab.clear();radius()};
+function drag(p){const el=p.el,ray=new THREE.Raycaster();let on=false;
+ const aim=e=>{const r=rn.domElement.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam)};
+ el.onpointerdown=e=>{if(del){p.off=true;el.hidden=true;radius();return}on=true;p.rad=p.half=p.axis=0;grab.clear();el.setPointerCapture(e.pointerId)};
+ el.onpointermove=e=>{if(!on)return;aim(e);const pl=new THREE.Plane().setFromNormalAndCoplanarPoint(cam.getWorldDirection(V()),p.pos);ray.ray.intersectPlane(pl,p.pos)};
+ el.onpointerup=e=>{if(!on)return;on=false;aim(e);const h=ray.intersectObject(model,true);
+  // मॉडल के अंदर, बीच की गहराई में बैठाओ
+  if(cat==='door'&&h.length&&h[0].point.distanceTo(h[h.length-1].point)>Math.max(size.x,size.z)*.15)p.pos.copy(h[0].point);
+  else if(h.length>1)p.pos.copy(h[0].point).add(h[h.length-1].point).multiplyScalar(.5);preview()}}
+function view(v){const c=box.getCenter(V()),d=Math.max(size.x,size.y,size.z)*2.2,side=size.x>=size.z&&cat!=='man';
+ const dir=v==='t'?V(0,1,.001):(v==='s')===side?V(0,0,1):V(1,0,0);cam.position.copy(c).addScaledVector(dir,d);cam.near=d/200;cam.far=d*20;cam.updateProjectionMatrix();orbit.target.copy(c);orbit.update()}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>box&&view(b.dataset.v));
+
+function segDist(v,a,b){return new THREE.Line3(a,b).closestPointToPoint(v,true,V()).distanceTo(v)}
+function pick(v,r){ // vertex किस हड्डी का है; 0 = बाकी बॉडी
+ let best=0,d=Infinity;
+ if(cat==='door'){const A=act();let bi=0,bd=1;A.forEach((h,i)=>{if(!h.id.startsWith('hinge'))return;const e=A.find(q=>q.parent===h.id);if(!e)return;
+   const a=h.pos,b=e.pos,f=Math.hypot(v.x-(a.x+b.x)/2,v.z-(a.z+b.z)/2)/(Math.hypot(a.x-b.x,a.z-b.z)/2+r);if(f<=bd){bd=f;bi=i+1}});return bi}
+ act().forEach((p,i)=>{if(isW(p))return;const kids=act().filter(c=>c.parent===p.id);let x;
+  if((cat==='man'||cat==='other')&&kids.length)x=Math.min(...kids.map(c=>segDist(v,p.pos,c.pos)));else x=v.distanceTo(p.pos)*(cat==='man'?.9:1);
+  if(x<d){d=x;best=i+1}});
+ return cat!=='man'&&d>r?0:best}
+// एक जैसे पॉइंट फिर से जोड़ो, ताकि फ़ाइल फूले नहीं
+function weld(g){const names=Object.keys(g.attributes),A=names.map(k=>g.attributes[k]),n=g.attributes.position.count,map=new Map(),first=[],idx=new Uint32Array(n);
+ const src=a=>a.isInterleavedBufferAttribute?a.data.array:a.array,at=(a,i,c)=>a.isInterleavedBufferAttribute?i*a.data.stride+a.offset+c:i*a.itemSize+c;
+ for(let i=0;i<n;i++){let k='';for(const a of A){const s=src(a);for(let c=0;c<a.itemSize;c++)k+=s[at(a,i,c)]+','}let v=map.get(k);if(v===undefined){v=first.length;map.set(k,v);first.push(i)}idx[i]=v}
+ names.forEach((name,q)=>{const a=A[q],s=src(a),z=a.itemSize,out=new s.constructor(first.length*z);first.forEach((i,v)=>{for(let c=0;c<z;c++)out[v*z+c]=s[at(a,i,c)]});g.setAttribute(name,new THREE.BufferAttribute(out,z,a.normalized))});
+ g.setIndex(new THREE.BufferAttribute(idx,1));return g}
+// जिन तस्वीरों में पारदर्शिता नहीं, उन्हें JPEG में सेव करो (PNG बहुत बड़ा होता है)
+function keepSmall(mats){[].concat(mats).forEach(m=>{if(m.transparent||m.alphaTest)return;for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap'])if(m[k])m[k].userData.mimeType='image/jpeg'})}
+function build(){rig=new THREE.Group();const root=new THREE.Bone();root.name='root';bones={};rig.add(root);const A=act();
+ A.forEach(p=>{const b=new THREE.Bone();b.name=p.id;bones[p.id]=b});
+ A.forEach(p=>{let par=pts.find(q=>q.id===p.parent);while(par&&par.off)par=pts.find(q=>q.id===par.parent);bones[p.id].position.copy(p.pos);if(par)bones[p.id].position.sub(par.pos);(par?bones[par.id]:root).add(bones[p.id])});
+ const r=R();rig.updateMatrixWorld(true);const sk=new THREE.Skeleton([root,...A.map(p=>bones[p.id])]);
+ parts.forEach(({o,pos,tri,cut,hand})=>{const src=o.geometry.clone();src.morphAttributes={};src.deleteAttribute('tangent');const g=src.index?src.toNonIndexed():src;
+  const n=pos.length/3,si=new Uint8Array(n*4),sw=new Uint8Array(n*4),v=V();
+  for(let t=0;t<n/3;t++){const c=mid(pos,t);let w=-1;if(!skip.has(tri[t])&&!cut[t])w=A.findIndex(p=>isW(p)&&owner(c,p,tri[t]));
+   const h=A.findIndex(p=>p.id==='handle')+1;const whole=cat==='man'?-1:cat==='door'?pick(c,r):w>=0?w+1:cat==='bike'?(hand[t]?h:0):pick(c,r);
+   for(let j=t*3;j<t*3+3;j++){si[j*4]=whole>=0?whole:pick(v.fromArray(pos,j*3),r);sw[j*4]=255}}
+  g.setAttribute('position',new THREE.BufferAttribute(pos.slice(),3));
+  const no=g.attributes.normal;if(no){const a=new Float32Array(n*3),m=new THREE.Matrix3().getNormalMatrix(o.matrixWorld);for(let i=0;i<n;i++)v.fromBufferAttribute(no,i).applyMatrix3(m).normalize().toArray(a,i*3);g.setAttribute('normal',new THREE.BufferAttribute(a,3))}
+  g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4,true));
+  keepSmall(o.material);const m=new THREE.SkinnedMesh(weld(g),o.material);m.name=o.name;m.frustumCulled=false;rig.add(m);m.bind(sk,new THREE.Matrix4())})}
+const P=id=>pts.find(p=>p.id===id).pos;
+function turn(id,axis,degs){const t=degs.map((_,i)=>i*2/(degs.length-1)),v=[];degs.forEach(d=>v.push(...new THREE.Quaternion().setFromAxisAngle(axis,d*Math.PI/180).toArray()));return new THREE.QuaternionKeyframeTrack(id+'.quaternion',t,v)}
+const sway=a=>[0,a,0,-a,0],spin=[0,120,240,360];
+function animations(){const C=(n,t)=>new THREE.AnimationClip(n,2,t),sideOf=()=>side();
+ if(cat==='car')return [C('स्टीयरिंग',['wheel_FL','wheel_FR'].map(i=>turn(i,UP,sway(30)))),C('पहिये घूमें',pts.map(p=>turn(p.id,p.axis||side(),spin)))];
+ if(cat==='bike')return [C('हैंडल मोड़ो',[turn('handle',pts.find(p=>p.id==='wheel_front').off?UP:P('handle').clone().sub(P('wheel_front')).normalize(),sway(30))]),C('पहिये घूमें',pts.filter(isW).map(p=>turn(p.id,p.axis||side(),spin)))];
+ if(cat==='door'){const H=act().filter(h=>h.id.startsWith('hinge')&&act().some(e=>e.parent===h.id)),c=box.getCenter(V()),out=[],all=[];
+  H.forEach((h,i)=>{const e=act().find(q=>q.parent===h.id),d=e.pos.clone().sub(h.pos),o=h.pos.clone().add(e.pos).multiplyScalar(.5).sub(c),
+    g=new THREE.Vector3().crossVectors(UP,d).dot(o)<0?-1:1,n=H.length>1?' '+(i+1):'';
+   out.push(C('खोलो-बंद करो'+n,[turn(h.id,UP,[0,45*g,90*g,45*g,0])]),C('उल्टी तरफ़ खोलो'+n,[turn(h.id,UP,[0,-45*g,-90*g,-45*g,0])]));all.push(turn(h.id,UP,[0,45*g,90*g,45*g,0]))});
+  if(H.length>1)out.unshift(C('सब दरवाज़े',all));return out}
+ if(cat==='other'){const s=sideOf();return [C('आर्म ऊपर-नीचे',[turn('boom',s,sway(20))]),C('खुदाई',[turn('arm',s,sway(25)),turn('bucket',s,sway(40))])]}
+ const s=V(1,0,0),f=V(0,0,1);
+ return [C('चलना',[turn('leg_L',s,sway(30)),turn('leg_R',s,sway(-30)),turn('knee_L',s,[0,0,0,40,0]),turn('knee_R',s,[0,40,0,0,0])]),C('हाथ हिलाना',[turn('shoulder_R',f,[0,-40,-40,-40,0]),turn('elbow_R',f,[0,-40,-10,-40,0])]),C('सिर घुमाना',[turn('head',UP,sway(35))])]}
+function reset(){mixer.stopAllAction();rig.traverse(o=>o.isBone&&o.quaternion.identity())}
+$('done').onclick=()=>{brush(false);show(false);if(!act().length)return say('कम से कम एक पॉइंट रखो।');say('हड्डियाँ लग रही हैं…');setTimeout(()=>{try{build()}catch(e){return say('रिग नहीं बन पाया: '+e.message)}
+ scene.remove(model);if(glow)scene.remove(glow);if(green)scene.remove(green);scene.add(rig);pts.forEach(p=>{p.el.hidden=true;p.ball.visible=false});clips=animations().map(c=>{c.tracks=c.tracks.filter(t=>bones[t.name.split('.')[0]]);return c}).filter(c=>c.tracks.length);mixer=new THREE.AnimationMixer(rig);
+ $('edit').hidden=true;$('test').hidden=false;$('anims').textContent='';
+ clips.forEach(c=>{const b=document.createElement('button');b.textContent=c.name;b.onclick=()=>{reset();mixer.clipAction(c).play();say('चल रहा है: '+c.name)};$('anims').appendChild(b)});
+ if(clips.length)$('anims').firstChild.click();else say('इन पॉइंट्स का कोई animation नहीं है।');
+ const x=$('xyz');x.hidden=!bones.extra;x.textContent='';
+ if(bones.extra)['x','y','z'].forEach(a=>{const l=document.createElement('label'),i=document.createElement('input');l.textContent='अतिरिक्त '+a.toUpperCase();i.type='range';i.min=-90;i.max=90;i.value=0;i.setAttribute('aria-label',l.textContent);i.oninput=()=>bones.extra.rotation[a]=i.value*Math.PI/180;x.append(l,i)})},50)};
+$('again').onclick=()=>{scene.remove(rig);scene.add(model);pts.forEach(p=>p.el.hidden=p.off);show(true);radius();$('edit').hidden=false;$('test').hidden=true;mixer=null;say('पॉइंट या घेरा ठीक करके फिर Done दबाओ।')};
+$('back').onclick=()=>{clear();$('work').hidden=true;$('home').hidden=false};
+// ---- कई GLB फ़ाइलें छोटी करना (rig और animation वैसे ही रहते हैं) ----
+const CS={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4},NC={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT2:4,MAT3:9,MAT4:16};
+function cluster(ind,first,f,uv,target){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(const i of first)for(let c=0;c<3;c++){lo[c]=Math.min(lo[c],f[i*3+c]);hi[c]=Math.max(hi[c],f[i*3+c])}
+ const M=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])||1;let a=8,b=2048,best=ind;
+ while(a<=b){const g=(a+b)>>1,map=new Map(),to=new Uint32Array(first.length),out=[],done=new Set();
+  first.forEach((i,v)=>{let k=Math.round((f[i*3]-lo[0])/M*g)+','+Math.round((f[i*3+1]-lo[1])/M*g)+','+Math.round((f[i*3+2]-lo[2])/M*g);if(uv)k+=','+Math.floor(uv[i*2]*24)+','+Math.floor(uv[i*2+1]*24);let r=map.get(k);if(r===undefined){r=v;map.set(k,v)}to[v]=r});
+  for(let t=0;t<ind.length;t+=3){const x=to[ind[t]],y=to[ind[t+1]],z=to[ind[t+2]];if(x===y||y===z||x===z)continue;const k=[x,y,z].sort((m,n)=>m-n).join();if(!done.has(k)){done.add(k);out.push(x,y,z)}}
+  if(out.length/3<=target){best=Uint32Array.from(out);a=g+1}else b=g-1}
+ return best}
+async function shrink(buf,keep,simp,recode){
+ const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x46546c67)throw Error('GLB नहीं है');
+ const L=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,L))),bin=new Uint8Array(buf,28+L);
+ if((j.extensionsUsed||[]).some(e=>/draco|meshopt|gpu_instancing/.test(e))||j.accessors.some(a=>a.sparse))throw Error('इस तरह की GLB अभी छोटी नहीं होती');
+ const data=j.accessors.map(a=>{const size=CS[a.componentType]*NC[a.type],out=new Uint8Array(size*a.count);if(a.bufferView===undefined)return out;
+  const v=j.bufferViews[a.bufferView],st=v.byteStride||size,off=(v.byteOffset||0)+(a.byteOffset||0);for(let i=0;i<a.count;i++)out.set(bin.subarray(off+i*st,off+i*st+size),i*size);return out});
+ const add=(a,d)=>{data.push(d);return j.accessors.push(a)-1};
+ for(const m of j.meshes||[])for(const p of m.primitives){if(p.targets||(p.mode!==undefined&&p.mode!==4))continue;
+  const keys=Object.keys(p.attributes),src=keys.map(k=>p.attributes[k]),n=j.accessors[src[0]].count;
+  let ind;if(p.indices===undefined)ind=Uint32Array.from({length:n},(_,i)=>i);else{const a=j.accessors[p.indices],d=data[p.indices],T={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array}[a.componentType];ind=Uint32Array.from(new T(d.buffer,d.byteOffset,a.count))}
+  // एक जैसे पॉइंट जोड़ो
+  const size=src.map(i=>data[i].length/n),map=new Map(),first=[],to=new Uint32Array(n);
+  for(let i=0;i<n;i++){let k='';for(let q=0;q<src.length;q++)for(let c=0;c<size[q];c++)k+=String.fromCharCode(data[src[q]][i*size[q]+c]);let v=map.get(k);if(v===undefined){v=first.length;map.set(k,v);first.push(i)}to[i]=v}
+  ind=ind.map(i=>to[i]);
+  const pos=j.accessors[p.attributes.POSITION];
+  if(simp&&keep<1&&pos.componentType===5126){const f=new Float32Array(data[p.attributes.POSITION].buffer),P=new Float32Array(first.length*3);first.forEach((i,v)=>P.set(f.subarray(i*3,i*3+3),v*3));
+   ind=simp.simplify(ind,P,3,Math.floor(ind.length*keep/3)*3,.05)[0]}
+  // लक्ष्य तक न पहुँचे तो पास-पास के पॉइंट मिलाओ
+  const target=Math.floor(ind.length/3*keep);
+  if(keep<1&&pos.componentType===5126&&ind.length/3>target*1.1){const f=new Float32Array(data[p.attributes.POSITION].buffer),u=p.attributes.TEXCOORD_0,uv=u!==undefined&&j.accessors[u].componentType===5126?new Float32Array(data[u].buffer):null;ind=cluster(ind,first,f,uv,target)}
+  // बेकार पॉइंट हटाओ
+  const id=new Int32Array(first.length).fill(-1),used=[];const out=ind.map(v=>{if(id[v]<0){id[v]=used.length;used.push(first[v])}return id[v]});
+  keys.forEach((k,q)=>{const d=new Uint8Array(used.length*size[q]);used.forEach((i,v)=>d.set(data[src[q]].subarray(i*size[q],(i+1)*size[q]),v*size[q]));p.attributes[k]=add({...j.accessors[src[q]],count:used.length},d)});
+  p.indices=add({componentType:5125,type:'SCALAR',count:out.length},new Uint8Array(out.buffer,out.byteOffset,out.byteLength))}
+ // सिर्फ़ इस्तेमाल होने वाला data दोबारा लिखो
+ const views=[],chunks=[];let len=0;
+ const view=(d,extra)=>{const pad=(4-len%4)%4;if(pad){chunks.push(new Uint8Array(pad));len+=pad}views.push({buffer:0,byteOffset:len,byteLength:d.length,...extra});chunks.push(d);len+=d.length;return views.length-1};
+ const newAcc=[],seen=new Map(),use=(i,target)=>{if(i===undefined)return;if(seen.has(i))return seen.get(i);
+  const a={...j.accessors[i]};delete a.byteOffset;const size=CS[a.componentType]*NC[a.type],st=target===34962?Math.ceil(size/4)*4:size;let d=data[i];
+  if(st!==size){d=new Uint8Array(st*a.count);for(let k=0;k<a.count;k++)d.set(data[i].subarray(k*size,(k+1)*size),k*st)}
+  a.bufferView=view(d,target===34962?{target,byteStride:st}:target?{target}:{});seen.set(i,newAcc.length);return newAcc.push(a)-1};
+ for(const m of j.meshes||[])for(const p of m.primitives){for(const k in p.attributes)p.attributes[k]=use(p.attributes[k],34962);if(p.indices!==undefined)p.indices=use(p.indices,34963);for(const t of p.targets||[])for(const k in t)t[k]=use(t[k],34962)}
+ for(const s of j.skins||[])if(s.inverseBindMatrices!==undefined)s.inverseBindMatrices=use(s.inverseBindMatrices);
+ for(const a of j.animations||[])for(const s of a.samplers){s.input=use(s.input);s.output=use(s.output)}
+ for(let n=0;n<(j.images||[]).length;n++){const im=j.images[n];if(im.bufferView===undefined)continue;const v=j.bufferViews[im.bufferView];let d=bin.slice(v.byteOffset||0,(v.byteOffset||0)+v.byteLength);
+  const tex=(j.textures||[]).map((t,i)=>t.source===n?i:-1),alpha=(j.materials||[]).some(m=>(m.alphaMode&&m.alphaMode!=='OPAQUE'&&tex.includes(m.pbrMetallicRoughness?.baseColorTexture?.index))||m.extensions);
+  if(recode&&/png|jpeg|webp/.test(im.mimeType)){const r=await recode(d,im.mimeType,alpha);if(r&&r.data.length<d.length){d=r.data;im.mimeType=r.type}}
+  im.bufferView=view(d,{})}
+ j.accessors=newAcc;j.bufferViews=views;while(len%4){chunks.push(new Uint8Array(1));len++}j.buffers=[{byteLength:len}];
+ let js=new TextEncoder().encode(JSON.stringify(j));const jl=Math.ceil(js.length/4)*4,res=new Uint8Array(28+jl+len),h=new DataView(res.buffer);
+ [0x46546c67,2,res.length,jl,0x4e4f534a].forEach((x,i)=>h.setUint32(i*4,x,true));res.fill(32,20,20+jl);res.set(js,20);h.setUint32(20+jl,len,true);h.setUint32(24+jl,0x004e4942,true);
+ let o=28+jl;for(const c of chunks){res.set(c,o);o+=c.length}return res}
+function recoder(pct){return (d,type,alpha)=>new Promise(ok=>{if(pct>=100)return ok(null);const url=URL.createObjectURL(new Blob([d],{type})),img=new Image();img.onerror=()=>ok(null);
+ img.onload=()=>{const k=Math.max(pct/100,16/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+  const out=type==='image/webp'?type:alpha?'image/png':'image/jpeg';c.toBlob(async b=>ok(b&&{type:out,data:new Uint8Array(await b.arrayBuffer())}),out,.88)};img.src=url})}
+$('many').onchange=async e=>{const files=[...e.target.files];if(!files.length)return;const say2=t=>$('smsg').textContent=t,keep=+$('keep').value/100,done=[],log=[];let simp=null;
+ if(keep<1)try{simp=(await import('https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_simplifier.module.js')).MeshoptSimplifier;await simp.ready}catch(err){simp=null;log.push('त्रिभुज घटाने वाला हिस्सा यहाँ नहीं चला; बाकी तरीके से छोटा किया।')}
+ for(const [i,f] of files.entries()){say2(`${i+1}/${files.length}: ${f.name} छोटी हो रही है…`);await new Promise(r=>setTimeout(r,30));
+  try{const out=await shrink(await f.arrayBuffer(),keep,simp,recoder(+$('tex').value));const small=out.length<f.size;let name=f.name;while(done.some(d=>d[0]===name))name='_'+name;
+   done.push([name,small?out:new Uint8Array(await f.arrayBuffer())]);log.push(`${f.name}: ${(f.size/1048576).toFixed(1)} → ${((small?out.length:f.size)/1048576).toFixed(1)} MB`)}catch(err){log.push(f.name+': नहीं हुई ('+err.message+')')}}
+ ready=done;$('save').hidden=!done.length;say2(log.join('\n'))};
+let ready=[];
+$('save').onclick=async()=>{if(!saver)return $('smsg').textContent+='\nइस जगह से डाउनलोड नहीं हो सकता।';try{await saver.save({filename:ready.length===1?ready[0][0].replace(/\.glb$/i,'')+'.zip':'small-glb.zip',data:zip(ready)})}catch(e){$('smsg').textContent+='\nडाउनलोड नहीं हुआ ('+(e.code||e)+')'}};
+$('pickmany').onclick=()=>{$('many').value='';$('many').click()};
+function zip(files){const T=new Uint32Array(256).map((_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n}),rec=(len,f)=>{const a=new Uint8Array(len),d=new DataView(a.buffer);f((o,v)=>d.setUint16(o,v,true),(o,v)=>d.setUint32(o,v,true),a);return a},body=[],dirs=[];let off=0,dl=0;
+ for(const [name,data] of files){let c=-1;for(let i=0;i<data.length;i++)c=T[(c^data[i])&255]^(c>>>8);c=(c^-1)>>>0;const nm=new TextEncoder().encode(name),L=data.length,N=nm.length;
+  body.push(rec(30+N,(s,l,a)=>{l(0,0x04034b50);s(4,20);s(6,0x800);s(12,33);l(14,c);l(18,L);l(22,L);s(26,N);a.set(nm,30)}),data);
+  dirs.push(rec(46+N,(s,l,a)=>{l(0,0x02014b50);s(4,20);s(6,20);s(8,0x800);s(14,33);l(16,c);l(20,L);l(24,L);s(28,N);l(42,off);a.set(nm,46)}));off+=30+N+L;dl+=46+N}
+ const end=rec(22,(s,l)=>{l(0,0x06054b50);s(8,files.length);s(10,files.length);l(12,dl);l(16,off)});return new Blob([...body,...dirs,end],{type:'application/zip'})}
+let saver=null;if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>saver=d);
+$('dl').onclick=()=>{say('GLB बन रही है…');reset();
+ new THREE.GLTFExporter().parse(rig,buf=>{new THREE.GLTFLoader().parse(buf,'',async g=>{let n=0;g.scene.traverse(o=>{if(o.isSkinnedMesh)n=o.skeleton.bones.length});
+  const info=`जाँच: फ़ाइल में ${n} हड्डियाँ और ${g.animations.length} animation हैं। साइज़ ${(buf.byteLength/1048576).toFixed(1)} MB।`,blob=new Blob([buf],{type:'model/gltf-binary'});
+  try{if(!saver)return say(info+' इस जगह से डाउनलोड नहीं हो सकता। website को ब्राउज़र (Chrome) में खोलो।');
+   await saver.save({filename:fname.replace(/\.glb$/i,'')+'.zip',data:zip([[fname,new Uint8Array(buf)]])});say(info+' ZIP सेव हो गई। उसे खोलकर '+fname+' निकालो।')}
+  catch(e){say(info+' पर डाउनलोड नहीं हुआ ('+(e&&e.code||e)+')।')}},()=>say('बनी हुई फ़ाइल जाँच में नहीं खुली।'))},e=>say('Export नहीं हुआ।'),{binary:true,animations:clips})};
+const clock=new THREE.Clock();
+rn.setAnimationLoop(()=>{const el=$('view'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
+ const s=rn.getSize(new THREE.Vector2());if(s.x!==w||s.y!==h){rn.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+ const dt=clock.getDelta();if(mixer)mixer.update(dt);
+ pts.forEach(p=>{p.ball.position.copy(p.pos);const q=p.pos.clone().project(cam);p.el.style.left=(q.x+1)/2*w+'px';p.el.style.top=(1-q.y)/2*h+'px'});
+ rn.render(scene,cam);overlay(w,h)});
+</script><style>
+#deco{position:fixed;inset:0;z-index:99;background:#1c1f26;color:#fff;display:flex;flex-direction:column}
+#deco[hidden]{display:none}
+#dview{flex:1;min-height:0;touch-action:none}
+#deco .row{display:flex;flex-wrap:wrap;gap:6px;padding:6px;align-items:center}
+#deco button{padding:9px 12px}
+#deco button.on{outline:3px solid #ffb300}
+#dpanel{display:contents}#dview{position:relative;overflow:hidden}#drop{position:absolute;width:44px;height:58px;touch-action:none}#drop button{position:absolute;left:48px;top:0;padding:4px 9px}#drop #dno{top:34px}
+#deco.picking>.row,#deco.picking #dpanel{display:none!important}#deco.picking #dview{grid-area:1/1/3/3!important}
+@media(orientation:landscape){#deco{display:grid;grid-template:auto 1fr/minmax(200px,32%) 1fr}#dview{grid-area:1/2/3/3}#deco>.row{grid-area:1/1;align-content:start}#dpanel{display:block;grid-area:2/1;overflow:auto;min-height:0}}
+</style>
+<div id="deco" hidden>
+<div class="row"><button id="dback">वापस</button><button id="dopen">दूसरा मॉडल</button><button id="dapply" class="go">लगाकर रिग करो</button><button id="dsave">Download GLB</button><span id="dmsg" role="status"></span></div>
+<div id="dview"></div>
+<div id="dpanel">
+<div class="row" id="dadd"><button data-s="box">ब्लॉक</button><button data-s="ball">गेंद</button><button data-s="cyl">बेलन</button><button data-s="cone">कोन</button><button data-s="ring">रिंग</button><button id="dextra">दूसरी GLB जोड़ो</button></div>
+<div class="row"><button data-m="translate" class="on">खिसकाओ</button><button data-m="rotate">घुमाओ</button><button data-m="scale">साइज़</button><input type="color" id="dcol" value="#e53935" aria-label="रंग"><button id="dpick">कलर चुनो</button><button id="ddup">कॉपी</button><button id="ddel">हटाओ</button><button id="dbr">ब्रश</button><button id="dun">Undo</button><input type="range" id="dsize" min="10" max="100" value="35" aria-label="ब्रश का साइज़"></div>
+</div>
+<input type="file" id="dfile" hidden><input type="file" id="dfile2" hidden>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/TransformControls.js"></script>
+<script>
+(()=>{
+const q=id=>document.getElementById(id),V=()=>new THREE.Vector3(),say=t=>q('dmsg').textContent=t;
+let rn,scene,cam,orbit,tc,root,items=[],sel=null,anims=[],unit=1,name='model';
+function init(){
+ if(rn)return;
+ rn=new THREE.WebGLRenderer({antialias:true,alpha:true});rn.outputEncoding=THREE.sRGBEncoding;q('dview').append(rn.domElement);
+ rn.domElement.style.display='block';
+ scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xffffff,0x444444,1.1));
+ const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(3,5,4);scene.add(sun);
+ cam=new THREE.PerspectiveCamera(40,1,.01,1e5);cam.position.set(3,2,4);
+ orbit=new THREE.OrbitControls(cam,rn.domElement);
+ tc=new THREE.TransformControls(cam,rn.domElement);scene.add(tc);
+ tc.addEventListener('dragging-changed',e=>orbit.enabled=!e.value);
+ let down;
+ rn.domElement.addEventListener('pointerdown',e=>down=erasing||tc.axis?null:[e.clientX,e.clientY]);
+ rn.domElement.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+  const r=rn.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
+  ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);
+  const h=ray.intersectObjects(items,true)[0];
+  let o=h&&h.object;while(o&&!items.includes(o))o=o.parent;pick(o||null);
+ });
+ (function loop(){requestAnimationFrame(loop);if(q('deco').hidden)return;
+  const w=q('dview').clientWidth,h=q('dview').clientHeight,s=rn.getSize(new THREE.Vector2());
+  if(w&&h&&(s.x!==w||s.y!==h)){rn.setPixelRatio(devicePixelRatio);rn.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  rn.render(scene,cam)})();
+}
+function pick(o){sel=o;o?tc.attach(o):tc.detach();if(o&&o.isMesh)q('dcol').value='#'+o.material.color.clone().convertLinearToSRGB().getHexString()}
+const load=async f=>{const buf=await f.arrayBuffer();return new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no))};
+function add(o){o.position.set(0,0,0);const b=new THREE.Box3().setFromObject(root);const c=b.getCenter(V());o.position.set(c.x,b.max.y+unit*.6,c.z);root.add(o);items.push(o);pick(o)}
+q('dfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;say('खुल रही है…');
+ try{const g=await load(f);pick(null);if(root)scene.remove(root);items=[];
+  root=new THREE.Group();root.add(g.scene);scene.add(root);anims=g.animations;hist=[];root.traverse(o=>{if(o.name.startsWith('added_'))items.push(o)});name=f.name.replace(/\.glb$/i,'');
+  const b=new THREE.Box3().setFromObject(root),s=b.getSize(V()),c=b.getCenter(V()),m=Math.max(s.x,s.y,s.z)||1;
+  unit=m*.15;orbit.target.copy(c);cam.near=m/100;cam.far=m*100;cam.updateProjectionMatrix();
+  cam.position.copy(c).add(new THREE.Vector3(m*1.4,m*.9,m*1.8));orbit.update();say('नीचे से कोई चीज़ जोड़ो');
+ }catch(err){say('यह GLB नहीं खुली')}};
+q('dadd').onclick=e=>{const s=e.target.dataset.s;if(!s)return;if(!root)return say('पहले मॉडल चुनो');
+ const u=unit,G={box:()=>new THREE.BoxGeometry(u,u,u,10,10,10),ball:()=>new THREE.SphereGeometry(u/2,24,16),cyl:()=>new THREE.CylinderGeometry(u/2,u/2,u,32,10),cone:()=>new THREE.ConeGeometry(u/2,u,32,10),ring:()=>new THREE.TorusGeometry(u/2,u/7,12,32)};
+ const m=new THREE.Mesh(G[s](),new THREE.MeshStandardMaterial({color:new THREE.Color(q('dcol').value).convertSRGBToLinear(),roughness:.6,metalness:0}));m.name='added_'+s+'_'+(items.length+1);add(m)};
+q('dextra').onclick=()=>root?q('dfile2').click():say('पहले मॉडल चुनो');
+q('dfile2').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const g=await load(f),w=new THREE.Group();w.add(g.scene);
+  const b=new THREE.Box3().setFromObject(g.scene),s=b.getSize(V());w.scale.setScalar(unit*2/(Math.max(s.x,s.y,s.z)||1));
+  g.scene.position.sub(b.getCenter(V()));w.name='added_glb';add(w)}catch(err){say('यह GLB नहीं खुली')}};
+q('dcol').oninput=e=>{if(sel&&sel.isMesh)sel.material.color.set(e.target.value).convertSRGBToLinear()};
+q('ddup').onclick=()=>{if(!sel)return;if(sel.getObjectByProperty('isSkinnedMesh',true))return say('रिग वाले हिस्से की कॉपी नहीं बनती');
+ const c=sel.clone();if(c.isMesh)c.material=c.material.clone();c.position.x+=unit;root.add(c);items.push(c);pick(c)};
+q('ddel').onclick=()=>{if(!sel)return;root.remove(sel);items=items.filter(i=>i!==sel);pick(null)};
+q('deco').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m||!tc)return;tc.setMode(m);q('deco').querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b===e.target))});
+q('dsave').onclick=()=>{if(!root)return say('पहले मॉडल चुनो');
+ new THREE.GLTFExporter().parse(root,buf=>{const fn=name+'_new.glb';if(!saver)return say('यहाँ से डाउनलोड नहीं हो सकता');
+  saver.save({filename:name+'_new.zip',data:zip([[fn,new Uint8Array(buf)]])}).then(()=>say('ZIP सेव हो गई'),()=>say('डाउनलोड नहीं हुआ'))},
+  ()=>say('डाउनलोड नहीं हो पाया'),{binary:true,animations:anims})};
+q('dopen').onclick=()=>q('dfile').click();
+q('dback').onclick=()=>q('deco').hidden=true;
+// ब्रश: सिर्फ़ जोड़ी हुई चीज़ें मिटती हैं
+let erasing=false,rubbing=false,hist=[],step;
+let taps=0,last=0,full=false;
+q('dbr').onclick=()=>{if(!root)return;const now=Date.now();taps=now-last<700?taps+1:1;last=now;
+ full=taps===3;erasing=full||(taps<3&&!erasing)||(taps===2);if(taps>3){erasing=false;taps=0}
+ const b=q('dbr');b.classList.toggle('on',erasing);b.textContent=full?'ब्रश: सब कुछ':'ब्रश';b.style.background=full?'#e53935':'';
+ orbit.enableRotate=!erasing;pick(null);tc.enabled=!erasing;say(full?'अब असली मॉडल भी मिटेगा। गलती हो तो Undo':erasing?'ब्लॉक पर उंगली फेरकर मिटाओ (3 बार दबाओ: मॉडल भी)':'ब्रश बंद')};
+function rub(e){const r=rn.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();
+ ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);
+ const h=ray.intersectObjects(full?[root]:items.filter(i=>i.parent),true)[0];if(!h||!h.object.isMesh||(!full&&h.object.isSkinnedMesh))return;
+ const R=unit*q('dsize').value/100,targets=[];(full?root:h.object).traverse(o=>{if(o.isMesh)targets.push(o)});
+ targets.forEach(m=>{const old=m.geometry,g=old.index?old.toNonIndexed():old,a=g.attributes.position,keep=[],c=V(),t=V(),n=new THREE.BufferGeometry();
+  if(!old.boundingSphere)old.computeBoundingSphere();
+  if(m!==h.object&&!m.isSkinnedMesh&&old.boundingSphere.clone().applyMatrix4(m.matrixWorld).distanceToPoint(h.point)>R)return;
+  for(let i=0;i<a.count;i+=3){c.set(0,0,0);for(let j=0;j<3;j++){t.fromBufferAttribute(a,i+j);if(m.isSkinnedMesh){const id=old.index?old.index.getX(i+j):i+j;t.fromBufferAttribute(old.attributes.position,id);m.boneTransform(id,t)}c.add(t)}
+   c.divideScalar(3).applyMatrix4(m.matrixWorld);if(c.distanceTo(h.point)>R&&!(m===h.object&&i===h.faceIndex*3))keep.push(i,i+1,i+2)}
+  if(keep.length===a.count)return;
+  for(const k in g.attributes){const x=g.attributes[k],z=x.itemSize,il=x.isInterleavedBufferAttribute,src=il?x.data.array:x.array,arr=new src.constructor(keep.length*z);
+   keep.forEach((v,i)=>{for(let j=0;j<z;j++)arr[i*z+j]=src[il?v*x.data.stride+x.offset+j:v*z+j]});n.setAttribute(k,new THREE.BufferAttribute(arr,z,x.normalized))}
+  if(g.groups.length){let G=null;for(let i=0;i<keep.length;i+=3){const gr=g.groups.find(y=>keep[i]>=y.start&&keep[i]<y.start+y.count),mi=gr?gr.materialIndex:0;if(G&&G.materialIndex===mi)G.count+=3;else{n.addGroup(i,3,mi);G=n.groups[n.groups.length-1]}}}
+  const parent=m.parent;step.push({m,old,parent});m.geometry=n;if(!keep.length&&!m.children.length)parent.remove(m)})}
+// ड्रॉप: मॉडल से रंग उठाओ
+const drop=document.createElement('div');drop.id='drop';drop.hidden=true;
+drop.innerHTML='<svg width="44" height="58" viewBox="0 0 44 58"><path d="M22 57C10 40 2 31 2 21a20 20 0 0 1 40 0c0 10-8 19-20 36Z" fill="#fff" stroke="#000" stroke-width="3"/></svg><button id="dok" aria-label="रंग चुनो">✔</button><button id="dno" aria-label="रद्द">✕</button>';
+q('dview').append(drop);
+let got=null,target=null,dx=0,dy=0;const cache=new Map();
+function sample(x,y){const r=rn.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera({x:x/r.width*2-1,y:1-y/r.height*2},cam);
+ const h=ray.intersectObject(root,true)[0];if(!h)return;const m=h.object,mt=Array.isArray(m.material)?m.material[h.face.materialIndex]:m.material,c=(mt.color||new THREE.Color(1,1,1)).clone();
+ const vc=m.geometry.attributes.color;if(vc&&mt.vertexColors)c.multiply(new THREE.Color(vc.getX(h.face.a),vc.getY(h.face.a),vc.getZ(h.face.a)));
+ const tx=mt.map;if(tx&&tx.image&&h.uv){let cv=cache.get(tx.image);if(!cv){cv=document.createElement('canvas');cv.width=tx.image.width;cv.height=tx.image.height;cv.getContext('2d').drawImage(tx.image,0,0);cache.set(tx.image,cv)}
+  const uv=tx.transformUv(h.uv.clone()),px=cv.getContext('2d').getImageData(Math.min(cv.width-1,uv.x*cv.width|0),Math.min(cv.height-1,uv.y*cv.height|0),1,1).data;
+  c.multiply(new THREE.Color(px[0]/255,px[1]/255,px[2]/255).convertSRGBToLinear())}
+ got={hex:'#'+c.clone().convertLinearToSRGB().getHexString(),metal:mt.metalness||0,rough:mt.roughness??.6};drop.querySelector('path').setAttribute('fill',got.hex)}
+const place=(x,y)=>{drop.style.left=x-22+'px';drop.style.top=y-57+'px'};
+const endPick=()=>{drop.hidden=true;q('deco').classList.remove('picking');pick(target)};
+q('dpick').onclick=()=>{if(!root)return say('पहले मॉडल चुनो');if(erasing){taps=3;last=Date.now();q('dbr').onclick()}target=sel;pick(null);got=null;q('deco').classList.add('picking');drop.hidden=false;
+ drop.querySelector('path').setAttribute('fill','#fff');setTimeout(()=>place(q('dview').clientWidth/2,q('dview').clientHeight/2),50)};
+drop.querySelector('svg').onpointerdown=e=>{e.stopPropagation();e.target.setPointerCapture(e.pointerId);const r=drop.getBoundingClientRect();dx=e.clientX-r.left-22;dy=e.clientY-r.top-57};
+drop.onpointermove=e=>{if(!e.buttons&&e.pointerType==='mouse')return;if(e.target.tagName==='BUTTON')return;const r=q('dview').getBoundingClientRect(),x=e.clientX-r.left-dx,y=e.clientY-r.top-dy;place(x,y);sample(x,y)};
+q('dok').onclick=()=>{if(got){q('dcol').value=got.hex;if(target&&target.isMesh){target.material.color.set(got.hex).convertSRGBToLinear();target.material.metalness=got.metal;target.material.roughness=got.rough}say('रंग चुन लिया')}endPick()};
+q('dno').onclick=endPick;
+const dc=()=>rn&&rn.domElement;
+q('dview').addEventListener('pointerdown',e=>{if(!erasing||!e.isPrimary)return;rubbing=true;step=[];hist.push(step);rub(e)});
+q('dview').addEventListener('pointermove',e=>{if(rubbing&&e.isPrimary)rub(e)});
+['pointerup','pointercancel'].forEach(n=>addEventListener(n,()=>rubbing=false));
+q('dun').onclick=()=>{(hist.pop()||[]).reverse().forEach(({m,old,parent})=>{m.geometry=old;if(!m.parent)parent.add(m)})};
+let cur=null,shown=null;
+const old=q('file').onchange;
+q('file').onchange=e=>{if(e.target.files[0])cur=e.target.files[0];return old(e)};
+q('blk').onclick=()=>{if(!cur)return;q('deco').hidden=false;init();if(shown!==cur){shown=cur;q('dfile').onchange({target:{files:[cur],value:''}})}};
+q('dapply').onclick=()=>{if(!root)return;pick(null);say('लगा रहा हूँ…');
+ new THREE.GLTFExporter().parse(root,buf=>{const f=new File([buf],cur.name,{type:'model/gltf-binary'});q('deco').hidden=true;shown=null;q('file').onchange({target:{files:[f]}})},
+  ()=>say('नहीं लग पाया'),{binary:true,animations:anims})};
+})();
+</script>
+<button id="fs" style="position:fixed;right:8px;bottom:8px;z-index:200;opacity:.9">⛶ फ़ुल स्क्रीन</button>
+<script>
+if(!window.claude)saver={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
+(()=>{const b=document.getElementById('fs'),d=document.documentElement,on=()=>document.fullscreenElement||document.webkitFullscreenElement;
+b.onclick=async()=>{try{
+ if(on()){await (document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
+ await (d.requestFullscreen||d.webkitRequestFullscreen).call(d);
+ try{await screen.orientation.lock('landscape')}catch(e){}
+}catch(e){alert('इस ब्राउज़र में फ़ुल स्क्रीन नहीं चलती।')}};
+document.addEventListener('fullscreenchange',()=>b.textContent=on()?'✕ बाहर':'⛶ फ़ुल स्क्रीन')})();
+</script>
+<script>
+(()=>{const g=id=>document.getElementById(id),p=g('panel'),p2=document.createElement('div');p2.id='panel2';g('work').append(p,g('view'),p2);let sig='';
+setInterval(()=>{if(g('work').hidden)return;const land=matchMedia('(orientation:landscape)').matches,
+ n=[land,innerWidth,innerHeight,g('edit').hidden,g('test').hidden,g('wbox').hidden,g('anims').childElementCount,g('xyz').hidden,g('msg').textContent.length>60].join();
+ if(n===sig)return;sig=n;(land?p:p2).append(g('msg'),g('edit'),g('test'));
+ // बाईं तरफ़ जगह न बचे तो नीचे के बटन दाईं तरफ़
+ if(land&&p.scrollHeight>p.clientHeight)p2.append(g('edit'),g('test'))},300)})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/fflate.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/OBJLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/STLLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/PLYLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/ColladaLoader.js"></script>
+<style>
+#an{position:fixed;inset:0;z-index:99;background:#2b2b2e;color:#eee;display:flex;flex-direction:column}
+#an[hidden]{display:none!important}
+#an button,#an select,#an input{font:inherit;font-size:12px;padding:4px 8px;background:#3b3b40;color:#eee;border:0;border-radius:4px}
+#an button.on{background:#e8871e;color:#000}#atop{display:flex;gap:4px;padding:4px;overflow-x:auto}#atop select{flex:1;min-width:70px}
+#amid{flex:1;display:flex;min-height:0}#atools{display:flex;flex-direction:column;gap:4px;padding:4px;overflow:auto}#atools small{display:block;font-size:9px}
+#aview{flex:1;min-width:0;touch-action:none;background:#45454b;overflow:hidden}
+#abot{padding:4px}#abot .bar{display:flex;gap:4px;align-items:center;overflow-x:auto;padding:0 0 4px;white-space:nowrap}
+#atl{overflow-x:auto;background:#1d1d20;height:46px}#atrack{position:relative;height:100%}
+.fr{position:absolute;top:0;width:24px;height:100%;border-left:1px solid #444;font-size:9px;color:#999;padding-left:2px}
+.fr.cur{background:#e8871e55}.fr.key::after{content:'◆';position:absolute;left:5px;top:18px;font-size:14px;color:#ffc107}
+#amsg{font-size:11px;min-height:15px}
+</style>
+<div id="an" hidden>
+<div id="atop"><button id="aback">←</button><button id="aopen">मॉडल</button><select id="abone" aria-label="बोन"></select><button id="aload">लाओ</button><button id="asave">सेव</button><button class="go" id="aglb">GLB</button></div>
+<div id="amid"><div id="atools"><button data-am="rotate" class="on">⟳<small>घुमाओ</small></button><button data-am="translate">✥<small>खिसकाओ</small></button><button id="aauto" class="on">●<small>ऑटो की</small></button><button id="ahide" class="on">🦴<small>हड्डी</small></button><button id="aundo">↶<small>Undo</small></button><button id="acopy">⧉<small>कॉपी</small></button><button id="apaste">▣<small>पेस्ट</small></button></div><div id="aview"></div></div>
+<div id="abot"><div class="bar"><button id="aprev">⏮</button><button id="aplay">▶</button><button id="anext">⏭</button><button id="akey">◆+</button><button id="adel">◆−</button><button id="anew">नया</button><b>फ्रेम <output id="atv">0</output></b><input id="aname" value="anim" size="6" aria-label="एनिमेशन का नाम"></div>
+<div id="atl"><div id="atrack"></div></div><input id="at" type="range" min="0" max="10" step="0.1" value="0" hidden><div id="amsg" role="status"></div></div>
+<input id="afile" type="file" hidden><input id="ajson" type="file" hidden></div>
+<script>
+(()=>{
+const q=i=>document.getElementById(i),say=t=>q('amsg').textContent=t,Q=a=>new THREE.Quaternion().fromArray(a);
+let rn,sc,cm,orb,tc,root,nodes={},rest={},keys={},M=1,mixer=null,playing=false,own=[],file=null;
+function init(){if(rn)return;rn=new THREE.WebGLRenderer({antialias:true,alpha:true});rn.outputEncoding=THREE.sRGBEncoding;rn.domElement.style.display='block';q('aview').append(rn.domElement);
+ sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x555555,1.2));cm=new THREE.PerspectiveCamera(40,1,.01,1e5);
+ orb=new THREE.OrbitControls(cm,rn.domElement);tc=new THREE.TransformControls(cm,rn.domElement);sc.add(tc);tc.setMode('rotate');
+ tc.addEventListener('dragging-changed',e=>orb.enabled=!e.value);bind();
+ const clk=new THREE.Clock();(function loop(){requestAnimationFrame(loop);const dt=clk.getDelta();if(q('an').hidden)return;
+  const w=q('aview').clientWidth,h=q('aview').clientHeight,s=rn.getSize(new THREE.Vector2());if(w&&h&&(s.x!==w||s.y!==h)){rn.setSize(w,h);cm.aspect=w/h;cm.updateProjectionMatrix()}
+  if(playing&&mixer){mixer.update(dt);const i=Math.round(mixer.clipAction(mixer._actions[0].getClip()).time*10);q('atv').textContent=i;[...q('atrack').children].forEach((d,j)=>d.classList.toggle('cur',i===j))}
+  shapes.forEach(x=>{const a=x.userData.sel.getWorldPosition(new THREE.Vector3()),e=x.userData.b.getWorldPosition(new THREE.Vector3()),v=e.clone().sub(a),l=v.length();x.visible=!playing&&showBones&&l>1e-6;if(!x.visible)return;x.position.copy(a).addScaledVector(v,.5);x.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());x.scale.set(Math.min(l*.1,M*.015),l,Math.min(l*.1,M*.015));x.material.color.set(tc.object===x.userData.sel?0xe8871e:0xbfc7d5)});dots.forEach(d=>{d.visible=!playing&&showBones;d.userData.b.getWorldPosition(d.position);d.scale.setScalar(M*.009);d.material.color.set(tc.object===d.userData.b?0xff5252:0xffd54f)});rn.render(sc,cm)})()}
+let showBones=true,dots=[],held=null,moved=false,snapPose=0;const autoKey=()=>{if(auto&&!playing&&!fix)q('akey').onclick()};const plane=new THREE.Plane(),ray=new THREE.Raycaster(),W=()=>new THREE.Vector3();
+function aim(e){const r=rn.domElement.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cm)}
+function down(e){if(playing||tc.axis||!e.isPrimary)return;aim(e);const h=ray.intersectObjects(dots,false)[0]||ray.intersectObjects(shapes,false)[0];if(!h)return;held=h.object.userData.b;const sel=h.object.userData.sel||held;orb.enabled=false;tc.attach(sel);q('abone').value=sel.name;moved=false;snapPose=1;plane.setFromNormalAndCoplanarPoint(cm.getWorldDirection(W()),held.getWorldPosition(W()))}
+function move(e){if(!held||tc.dragging||!e.isPrimary)return;const par=held.parent;if(!par||!par.isBone)return;aim(e);const to=W();if(!ray.ray.intersectPlane(plane,to))return;
+ root.updateMatrixWorld(true);const o=par.getWorldPosition(W()),a=held.getWorldPosition(W()).sub(o).normalize(),b=to.sub(o).normalize();
+ const turn=new THREE.Quaternion().setFromUnitVectors(a,b),pw=par.getWorldQuaternion(new THREE.Quaternion()),up=par.parent.getWorldQuaternion(new THREE.Quaternion());
+ par.quaternion.copy(up.invert().multiply(turn.multiply(pw)));moved=true}
+function bind(){const c=rn.domElement;let tap=null;
+ c.addEventListener('pointerdown',e=>tap=playing||tc.axis||!e.isPrimary?null:[e.clientX,e.clientY]);
+ c.addEventListener('pointerup',e=>{if(!tap||Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>8)return;aim(e);
+  const h=ray.intersectObjects(dots,false)[0]||ray.intersectObjects(shapes,false)[0];if(!h||!showBones)return;const sel=h.object.userData.sel||h.object.userData.b;
+  const bone=fix?h.object.userData.b:sel;tc.attach(bone);q('abone').value=bone.name;if(!fix)q('atools').querySelector('[data-am="rotate"]').click()});
+ tc.addEventListener('mouseUp',autoKey)}
+// दूसरी फ़ाइल का एनिमेशन -> कीफ्रेम
+const norm=n=>n.toLowerCase().replace(/^.*mixamorig[:_]?\d*/,'').replace(/[^a-z0-9\u0900-\u097f]/g,'');
+async function importClip(f){const g=await toGLB(f),d=await g.arrayBuffer(),src=await new Promise((ok,no)=>new THREE.GLTFLoader().parse(d,'',ok,no)),c=src.animations[0];if(!c)throw new Error('none');
+ const sr=src.scene;sr.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(sr);sr.traverse(o=>{if(o.isBone)box.expandByPoint(o.getWorldPosition(W()))});const s=box.getSize(W()),Ms=Math.max(s.x,s.y,s.z)||1;
+ const mine={};for(const n in nodes)mine[norm(n)]=n;const pairs=[];
+ sr.traverse(o=>{const t=mine[norm(o.name)];if(o.name&&t&&c.tracks.some(k=>k.name.startsWith(o.name+'.')))pairs.push({o,t,q:o.quaternion.clone(),p:o.position.clone(),sw:o.parent.getWorldScale(W()).x||1})});
+ if(!pairs.length)throw new Error('names');
+ const mx=new THREE.AnimationMixer(sr),ac=mx.clipAction(c);ac.setLoop(THREE.LoopOnce);ac.clampWhenFinished=true;ac.play();keys={};
+ const end=Math.min(60,Math.max(.1,c.duration));for(let i=0;i<=Math.round(end*10);i++){const t=i/10;mx.setTime(Math.min(t,c.duration));const k={};
+  pairs.forEach(x=>k[x.t]={q:x.q.clone().invert().multiply(x.o.quaternion).toArray(),p:x.o.position.clone().sub(x.p).multiplyScalar(x.sw/Ms).toArray()});keys[t]=k}
+ q('at').max=Math.ceil(end);q('at').value=0;q('aname').value=c.name||'anim';seek();draw();say(pairs.length+' बोन मिलीं। ▶ दबाओ')}
+const restPose=()=>{for(const n in nodes){nodes[n].quaternion.copy(rest[n].q);nodes[n].position.copy(rest[n].p)}};
+function clip(){const T=Object.keys(keys).map(Number).sort((a,b)=>a-b);if(!T.length)return null;
+ const names=new Set(T.flatMap(t=>Object.keys(keys[t]))),tr=[];
+ names.forEach(n=>{const o=nodes[n];if(!o)return;const qs=[],ps=[],sw=o.parent.getWorldScale(new THREE.Vector3()).x||1;
+  const mv=/^(whole|hinge)|hips|pelvis/i.test(n);T.forEach(t=>{const k=keys[t][n]||{q:[0,0,0,1],p:[0,0,0]};qs.push(...rest[n].q.clone().multiply(Q(k.q)).toArray());ps.push(...rest[n].p.clone().add(new THREE.Vector3().fromArray(mv?k.p:[0,0,0]).multiplyScalar(M/sw)).toArray())});
+  tr.push(new THREE.QuaternionKeyframeTrack(n+'.quaternion',T,qs),new THREE.VectorKeyframeTrack(n+'.position',T,ps))});
+ return tr.length?new THREE.AnimationClip(q('aname').value||'anim',-1,tr):null}
+function stop(){playing=false;q('aplay').textContent='▶';if(mixer){mixer.stopAllAction();mixer.uncacheRoot(root);mixer=null}}
+function seek(){if(!root)return;stop();restPose();const c=clip();if(!c)return;mixer=new THREE.AnimationMixer(root);const a=mixer.clipAction(c);a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;a.play();mixer.setTime(Math.min(+q('at').value,c.duration))}
+let auto=true,undo=[],clipboard=null,shapes=[];
+const snap=()=>{undo.push(JSON.stringify(keys));if(undo.length>40)undo.shift()};
+function draw(){const tr=q('atrack'),n=Math.round(+q('at').max*10),now=Math.round(+q('at').value*10),have=new Set(Object.keys(keys).map(t=>Math.round(t*10)));
+ if(tr.childElementCount!==n+1){tr.textContent='';tr.style.width=(n+1)*24+'px';for(let i=0;i<=n;i++){const d=document.createElement('div');d.className='fr';d.style.left=i*24+'px';d.textContent=i;d.onclick=()=>go(i/10);tr.append(d)}}
+ [...tr.children].forEach((d,i)=>{d.classList.toggle('cur',i===now);d.classList.toggle('key',have.has(i))});q('atv').textContent=now}
+function go(t){q('at').value=t;seek();draw()}
+const jump=dir=>{const t=+q('at').value,L=Object.keys(keys).map(Number).sort((a,b)=>a-b),n=dir>0?L.find(x=>x>t+.01):L.reverse().find(x=>x<t-.01);if(n!==undefined)go(n)};
+const info=()=>{draw();say(Object.keys(keys).length+' कीफ्रेम')};
+async function open(buf){stop();tc.detach();const g=await new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no));
+ if(root)sc.remove(root);root=new THREE.Group();const whole=new THREE.Group();whole.name='whole';root.add(whole);whole.add(g.scene);sc.add(root);own=g.animations;
+ const b=new THREE.Box3().setFromObject(g.scene),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());M=Math.max(s.x,s.y,s.z)||1;whole.position.copy(c);g.scene.position.sub(c);
+ let list=[];g.scene.traverse(o=>{if(o.isBone)list.push(o)});if(!list.length)g.scene.traverse(o=>{if(o.name&&o!==g.scene)list.push(o)});
+ nodes={};rest={};q('abone').textContent='';[whole,...list].forEach(o=>{nodes[o.name]=o;rest[o.name]={q:o.quaternion.clone(),p:o.position.clone()};q('abone').add(new Option(o===whole?'पूरा मॉडल':o.name,o.name))});
+ dots.forEach(d=>sc.remove(d));dots=list.filter(o=>o.isBone).map(o=>{const d=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({depthTest:false}));d.renderOrder=9;d.userData.b=o;sc.add(d);return d});
+ shapes.forEach(x=>sc.remove(x));shapes=list.filter(o=>o.isBone&&o.parent.isBone).map(o=>{const g=new THREE.OctahedronGeometry(.5);const x=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xbfc7d5,depthTest:false,transparent:true,opacity:.35}));x.userData={b:o,sel:o.parent};x.renderOrder=8;sc.add(x);return x});
+ sc.children.filter(x=>x.userData.grid).forEach(x=>sc.remove(x));const gr=new THREE.GridHelper(M*4,20,0x888888,0x5a5a60);gr.userData.grid=1;gr.position.set(c.x,b.min.y,c.z);sc.add(gr);
+ undo=[];if(q('afix').classList.contains('on'))q('afix').click();tc.attach(whole);orb.target.copy(c);cm.near=M/200;cm.far=M*50;cm.updateProjectionMatrix();cm.position.copy(c).add(new THREE.Vector3(M*1.5,M,M*1.8));orb.update();seek();
+ draw();const miss=new Set(Object.values(keys).flatMap(Object.keys).filter(n=>!nodes[n]));say(miss.size?'ये बोन इस मॉडल में नहीं हैं: '+[...miss].join(', '):'बोन चुनो, घुमाओ, फिर + कीफ्रेम')}
+q('abone').onchange=e=>{tc.attach(nodes[e.target.value]);if(!fix)q('atools').querySelector('[data-am="rotate"]').click()};
+q('an').addEventListener('click',e=>{const b=e.target.closest('[data-am]');if(!b||!tc)return;if(b.dataset.am==='translate'&&tc.object&&!/^(whole|hinge)/.test(tc.object.name))return say('हड्डी सिर्फ़ घूमती है। खिसकाने के लिए ऊपर "पूरा मॉडल" चुनो');tc.setMode(b.dataset.am);q('atools').querySelectorAll('[data-am]').forEach(x=>x.classList.toggle('on',x===b))});
+
+q('akey').onclick=()=>{if(!root)return;if(playing)return say('पहले रोको');snap();const t=+q('at').value,used=new Set(Object.values(keys).flatMap(Object.keys));
+ for(const n in nodes){if(nodes[n].quaternion.angleTo(rest[n].q)>.001||nodes[n].position.distanceTo(rest[n].p)>M*1e-4)used.add(n)}
+ const k={};used.forEach(n=>{const o=nodes[n];if(!o)return;const sw=o.parent.getWorldScale(new THREE.Vector3()).x||1;k[n]={q:rest[n].q.clone().invert().multiply(o.quaternion).toArray(),p:o.position.clone().sub(rest[n].p).multiplyScalar(sw/M).toArray()}});
+ if(t>0&&!(0 in keys))keys[0]={};keys[t]=k;if(t>=+q('at').max-1)q('at').max=+q('at').max+5;info()};
+q('adel').onclick=()=>{snap();delete keys[+q('at').value];seek();info()};
+q('anew').onclick=()=>{snap();keys={};q('at').max=10;q('at').value=0;seek();info()};
+q('ahide').onclick=()=>{showBones=!showBones;q('ahide').classList.toggle('on',showBones)};q('aprev').onclick=()=>jump(-1);q('anext').onclick=()=>jump(1);
+q('aauto').onclick=()=>{auto=!auto;q('aauto').classList.toggle('on',auto)};
+q('aundo').onclick=()=>{if(!undo.length)return;keys=JSON.parse(undo.pop());seek();info()};
+q('acopy').onclick=()=>{const k=keys[+q('at').value];if(!k)return say('इस फ्रेम पर कीफ्रेम नहीं है');clipboard=JSON.stringify(k);say('कॉपी हुआ')};
+q('apaste').onclick=()=>{if(!clipboard)return;snap();keys[+q('at').value]=JSON.parse(clipboard);seek();info()};
+q('aplay').onclick=()=>{if(playing)return seek();if(!root)return;stop();restPose();const c=clip();if(!c)return say('पहले कीफ्रेम जोड़ो');mixer=new THREE.AnimationMixer(root);mixer.clipAction(c).play();playing=true;tc.detach();q('aplay').textContent='■'};
+q('aplay').addEventListener('click',()=>{if(!playing&&root)tc.attach(nodes[q('abone').value])});
+const save=(name,data)=>saver?saver.save({filename:name,data}).then(()=>say('सेव हो गई'),()=>say('सेव नहीं हुई')):say('यहाँ से सेव नहीं हो सकता');
+q('asave').onclick=()=>save((q('aname').value||'anim')+'.json',new Blob([JSON.stringify({name:q('aname').value,keys})]));
+q('aload').onclick=()=>q('ajson').click();
+q('ajson').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!/\.json$/i.test(f.name)){say('एनिमेशन पढ़ रहा हूँ…');try{await importClip(f)}catch(x){say(x.message==='none'?'इस फ़ाइल में एनिमेशन नहीं है':x.message==='names'?'बोन के नाम मेल नहीं खाते':'फ़ाइल नहीं खुली')}return}try{const d=JSON.parse(await f.text());if(!d.keys)throw 0;snap();keys=d.keys;q('at').max=Math.max(10,...Object.keys(keys).map(Number));q('aname').value=d.name||'anim';
+ const miss=new Set(Object.values(keys).flatMap(Object.keys).filter(n=>!nodes[n]));seek();draw();say(miss.size?'ये बोन नहीं मिले: '+[...miss].join(', '):'लग गई। ▶ दबाओ')}catch(x){say('यह एनिमेशन फ़ाइल नहीं है')}};
+q('aglb').onclick=()=>{if(!root)return;stop();restPose();const c=clip();new THREE.GLTFExporter().parse(root,buf=>save((file||'model')+'_anim.glb',new Uint8Array(buf)),()=>say('GLB नहीं बनी'),{binary:true,animations:c?[...own.filter(a=>a.name!==c.name),c]:own})};
+q('aopen').onclick=()=>q('afile').click();
+q('afile').onchange=async e=>{const f=e.target.files[0];if(!f)return;file=f.name.replace(/\.glb$/i,'');try{await open(await f.arrayBuffer())}catch(x){say('मॉडल नहीं खुला')}};
+q('aback').onclick=()=>{stop();q('an').hidden=true};
+// टेक्स्ट से एनिमेशन
+const box2=document.createElement('div');box2.hidden=true;box2.style.cssText='padding:4px;display:flex;gap:4px';
+box2.innerHTML='<textarea id="atxt" rows="2" style="flex:1;font:inherit" placeholder="जैसे: तेज़ दौड़ो, फिर कूदो, फिर हाथ हिलाओ"></textarea><button id="amake" class="go">बनाओ</button>';q('atop').after(box2);
+const tb=document.createElement('button');tb.textContent='✍ टेक्स्ट';tb.onclick=()=>box2.hidden=!box2.hidden;q('aload').before(tb);
+const ACT=[['run',/run|daud|dod|bhag|दौड़|दौड|भाग/],['walk',/walk|chal|पैदल|चलो|चलना|चलने|पैर आगे/],['jump',/jump|kood|कूद|उछल/],['wave',/wave|bye|hello|हाथ हिला|नमस्ते|बाय/],['sit',/sit|baith|बैठ/],['dance',/dance|नाच|डांस/],['kick',/kick|लात|किक/],['punch',/punch|mukka|मुक्का|पंच/],['bow',/bow|jhuk|झुक/],['flip',/flip|फ्लिप|पलट|गुलाटी/],['door',/door|darwaz|दरवाज|डोर/],['spin',/spin|ghum|घूम/],['drive',/drive|wheel|पहिय|गाड़ी चल/]];
+const DUR={run:.6,walk:1.1,jump:1.2,wave:2,sit:1.5,dance:2,kick:1,punch:.8,bow:1.6,flip:1.4,door:2,spin:1.5,drive:1};
+function parse(text){const t=text.toLowerCase().replace(/़/g,'').normalize('NFC'),list=[];
+ t.split(/फिर|then|phir|उसके बाद|[,।.]/).forEach(part=>{const hit=ACT.map(([n,r])=>[n,part.search(new RegExp(r.source.replace(/़/g,'')))]).filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1])[0];if(hit&&list[list.length-1]!==hit[0])list.push(hit[0])});
+ return list.includes('run')?list.filter(a=>a!=='walk'):list}
+function bonesByRole(){const out={};for(const n in nodes){const o=nodes[n];if(n==='whole')continue;const k=n.toLowerCase().replace(/^.*mixamorig[:_]?/,'');
+ const side=/left|[_. ]l$|^l[_. ]/.test(k)?'L':/right|[_. ]r$|^r[_. ]/.test(k)?'R':'';
+ const role=/upleg|thigh|upperleg|upper_leg|^leg[_.]/.test(k)?'thigh':/knee|shin|calf|lowerleg|lower_leg|^(left|right)leg$/.test(k)?'knee':/forearm|fore_arm|elbow|lowerarm|lower_arm/.test(k)?'fore':/upperarm|upper_arm|uparm|^(left|right)arm$|^shoulder_[lr]$|^arm[_.]/.test(k)?'arm':/hand[_.]?[lr]?$|^(left|right)hand$/.test(k)?'hand':/hips|pelvis/.test(k)?'hips':/spine|chest|torso/.test(k)?'spine':/head(?!.*(top|end))/.test(k)?'head':/^hinge/.test(k)?'hinge':/wheel/.test(k)?'wheel':'';
+ if(!role)continue;const key=role+side;if(role==='hinge'||role==='wheel')(out[role]=out[role]||[]).push(o);else if(!out[key])out[key]=o}return out}
+function generate(list,speed){restPose();root.updateMatrixWorld(true);const B=bonesByRole(),Y=W().set(0,1,0),wp=o=>o.getWorldPosition(W()),Qa=(a,d)=>new THREE.Quaternion().setFromAxisAngle(a,d*Math.PI/180),I=()=>new THREE.Quaternion();
+ const X=W().set(1,0,0);if(B.thighL&&B.thighR){X.subVectors(wp(B.thighL),wp(B.thighR)).setY(0).normalize()}const F=W().crossVectors(X,Y);
+ const arm={};['L','R'].forEach(s=>{const a=B['arm'+s],f=B['fore'+s];if(!a||!f)return;const d=wp(f).sub(wp(a)).normalize(),h=B['hand'+s],d2=h?wp(h).sub(wp(f)).normalize():d.clone(),out=X.clone().multiplyScalar(s==='L'?1:-1);
+  const L=d.y<-.7?I():new THREE.Quaternion().setFromUnitVectors(d,out.clone().multiplyScalar(.18).setY(-1).normalize());arm[s]={L,d,d2,out}});
+ const hasLegs=B.thighL||B.thighR,human=hasLegs||arm.L||arm.R;
+ keys={};let T=0;const used=[];
+ list.forEach(act=>{const needs={run:human,walk:human,wave:!!(arm.R||arm.L),sit:hasLegs,kick:hasLegs,punch:!!(arm.R||arm.L),bow:!!(B.spine||B.hips),door:!!B.hinge,drive:!!B.wheel};if(act in needs&&!needs[act])return;
+  used.push(act);const loops=act==='run'||act==='walk'||act==='drive'?4:1,len=DUR[act]*loops/speed,steps=Math.max(4,Math.round(len*10));
+  for(let i=0;i<=steps;i++){const u=i/steps,c=(u*loops)%1,a=c*2*Math.PI,hump=Math.sin(Math.PI*u),ease=Math.min(1,Math.sin(Math.PI*u)*2.5),k={};
+   const set=(o,R)=>{if(!o)return;const w=o.getWorldQuaternion(I());k[o.name]={q:w.clone().invert().multiply(R).multiply(w).toArray(),p:[0,0,0]}};
+   const whole={q:I(),p:W()};const leg=(s,swing,knee)=>{set(B['thigh'+s],Qa(X,-swing));set(B['knee'+s],Qa(X,knee))};
+   const hand=(s,swing,elbow)=>{const m=arm[s];if(!m)return;set(B['arm'+s],Qa(X,-swing).multiply(m.L));set(B['fore'+s],Qa(X.clone().applyQuaternion(m.L.clone().invert()),-elbow))};
+   const lift=(s,w1,w2)=>{const m=arm[s];if(!m)return;const L=new THREE.Quaternion().setFromUnitVectors(m.d,w1.clone().normalize());set(B['arm'+s],L);set(B['fore'+s],new THREE.Quaternion().setFromUnitVectors(m.d2,w2.clone().normalize().applyQuaternion(L.clone().invert())))};
+   const rest2=()=>['L','R'].forEach(s=>hand(s,0,10));rest2();
+   if(act==='run'||act==='walk'){const run=act==='run',A=run?48:28;['L','R'].forEach((s,j)=>{const p=a+j*Math.PI;leg(s,A*Math.sin(p),(run?90:45)*Math.max(0,Math.cos(p)));hand(s,-(run?50:25)*Math.sin(p),run?80:15)});set(B.spine,Qa(X,run?12:3));whole.p.y=(run?.045:.018)*Math.abs(Math.cos(a))}
+   if(act==='jump'){const bend=u<.25?Math.sin(u/.25*Math.PI/2):u>.75?Math.sin((1-u)/.25*Math.PI/2):0,air=u>.25&&u<.75?Math.sin((u-.25)*2*Math.PI):0;['L','R'].forEach(s=>{leg(s,45*bend,80*bend);hand(s,130*air-30*bend,20)});whole.p.y=.3*air-(hasLegs?.08*bend:0)}
+   if(act==='wave'){const s=arm.R?'R':'L',m=arm[s],up=m.out.clone().setY(-.15),f=Y.clone().addScaledVector(m.out,.45*Math.sin(u*6*Math.PI));if(u>.1&&u<.9)lift(s,up,f)}
+   if(act==='sit'){['L','R'].forEach(s=>{leg(s,85*ease,90*ease);hand(s,25*ease,40*ease)});whole.p.y=-.2*ease}
+   if(act==='dance'){['L','R'].forEach((s,j)=>{const m=arm[s],v=Math.sin(u*4*Math.PI+j*Math.PI);if(m)lift(s,m.out.clone().setY(.2+.5*v),Y.clone().addScaledVector(m.out,.4*v));leg(s,12*Math.max(0,v),25*Math.max(0,v))});set(B.spine,Qa(F,10*Math.sin(u*4*Math.PI)));set(B.head,Qa(F,-10*Math.sin(u*4*Math.PI)));whole.p.y=.03*Math.abs(Math.sin(u*4*Math.PI))}
+   if(act==='kick'){leg('R',80*hump*hump,60*Math.sin(2*Math.PI*Math.min(u,.5)));set(B.spine,Qa(X,-10*hump))}
+   if(act==='punch'){const s=arm.R?'R':'L';hand(s,85*hump,110*(1-hump));set(B.spine,Qa(Y,(s==='R'?20:-20)*hump))}
+   if(act==='bow'){set(B.spine||B.hips,Qa(X,55*ease));set(B.head,Qa(X,15*ease))}
+   if(act==='flip'){whole.q=Qa(X,360*u);whole.p.y=(hasLegs?.6:.45)*hump}
+   if(act==='spin')whole.q=Qa(Y,360*u);
+   if(act==='door')(B.hinge||[]).forEach(o=>set(o,Qa(Y,75*hump*(wp(o).sub(wp(nodes.whole)).dot(X)>0?1:-1))));
+   if(act==='drive')(B.wheel||[]).forEach(o=>set(o,Qa(X,360*c)));
+   k.whole={q:whole.q.toArray(),p:whole.p.toArray()};keys[Math.round((T+i/10*(len*10/steps))*10)/10]=k}
+  T=Math.round((T+len)*10)/10+.1});
+ return {used,end:T}}
+q('amake').onclick=()=>{if(!root)return say('पहले मॉडल खोलो');const text=q('atxt').value,list=parse(text);
+ if(!list.length)return say('समझ नहीं आया। लिखो: दौड़ो, चलो, कूदो, हाथ हिलाओ, बैठो, नाचो, किक, पंच, झुको, फ्लिप, घूमो, दरवाज़ा, पहिये');
+ snap();stop();const t=text.toLowerCase(),speed=/तेज|तेज़|fast|speed|स्पीड|tez/.test(t)?1.5:/धीरे|slow|dheere/.test(t)?.6:1;
+ const r=generate(list,speed);if(!r.used.length){keys=JSON.parse(undo.pop());seek();return say('इस मॉडल में इस एनिमेशन के लिए ज़रूरी बोन नहीं मिलीं')}
+ q('at').max=Math.ceil(r.end);q('at').value=0;q('aname').value=r.used.join('_');box2.hidden=true;seek();draw();q('aplay').click();say('बन गया: '+r.used.join(' → '))};
+// हड्डी ठीक करो: सिर्फ़ जोड़ हिलता है, शरीर वैसा ही रहता है
+let fix=false,prev=null,kids=[];
+const fb=document.createElement('button');fb.id='afix';fb.innerHTML='🔧<small>हड्डी ठीक</small>';q('aundo').before(fb);
+const hook=()=>{if(hook.done)return;hook.done=true;
+ tc.addEventListener('mouseDown',()=>{const o=tc.object;if(!fix||!o)return;root.updateMatrixWorld(true);prev=o.matrixWorld.clone();kids=o.children.filter(c=>c.isBone).map(c=>({c,w:c.getWorldPosition(new THREE.Vector3())}))});
+ tc.addEventListener('objectChange',()=>{const o=tc.object;if(!fix||!o||!prev)return;root.updateMatrixWorld(true);const d=o.matrixWorld.clone().invert().multiply(prev);
+  const done=new Set();root.traverse(m=>{if(!m.isSkinnedMesh)return;const i=m.skeleton.bones.indexOf(o),x=m.skeleton.boneInverses[i];if(i>=0&&!done.has(x)){done.add(x);x.premultiply(d)}});
+  kids.forEach(k=>{k.c.position.copy(o.worldToLocal(k.w.clone()));rest[k.c.name]&&rest[k.c.name].p.copy(k.c.position)});rest[o.name].p.copy(o.position);prev=o.matrixWorld.clone()})};
+fb.onclick=()=>{if(!root)return;hook();fix=!fix;fb.classList.toggle('on',fix);stop();tc.detach();if(fix){restPose();showBones=true;q('ahide').classList.add('on')}else seek();tc.setMode(fix?'translate':'rotate');
+ say(fix?'पीले बिंदु पर टैप करो और तीर से हड्डी को शरीर के बीच में लाओ':'हड्डी ठीक करना बंद')};
+// कोई भी टेक्स्ट: AI के लिए प्रॉम्प्ट, और उसका जवाब
+const pb=document.createElement('button');pb.textContent='AI प्रॉम्प्ट कॉपी';q('amake').after(pb);
+pb.onclick=async()=>{if(!root)return say('पहले मॉडल खोलो');restPose();root.updateMatrixWorld(true);
+ const list=Object.keys(nodes).filter(n=>n!=='whole').map(n=>{const o=nodes[n],k=o.children.find(c=>c.isBone),a=o.getWorldPosition(new THREE.Vector3()),d=k?k.getWorldPosition(new THREE.Vector3()).sub(a).normalize().toArray().map(v=>+v.toFixed(1)):null;return n+(d?' points '+JSON.stringify(d):'')});
+ const text='Make a 3D skeletal animation: "'+(q('atxt').value||'walk')+'"\nBones (rest direction in world axes, Y is up):\n'+list.join('\n')+'\nReply with ONLY JSON: {"keys":[{"t":0,"move":[0,0,0],"turn":[0,0,0],"bones":{"boneName":[x,y,z]}}]}\nt = seconds (0.1 steps, max 20). bones = rotation from rest in degrees about world X,Y,Z, relative to the parent. turn = whole model rotation in degrees. move = whole model offset as a fraction of model size. Work out which way the model faces from the bone directions.';
+ try{await navigator.clipboard.writeText(text);q('atxt').value='';say('कॉपी हुआ। किसी भी AI चैट में पेस्ट करो, उसका जवाब यहाँ डालकर बनाओ दबाओ')}catch(e){q('atxt').value=text;q('atxt').select();say('ऊपर का सारा टेक्स्ट कॉपी करो')}};
+const keyword=q('amake').onclick;
+q('amake').onclick=()=>{const t=q('atxt').value,a=t.indexOf('{');if(a<0)return keyword();if(!root)return;
+ try{const d=JSON.parse(t.slice(a,t.lastIndexOf('}')+1));restPose();root.updateMatrixWorld(true);const out={};
+  const E=v=>new THREE.Quaternion().setFromEuler(new THREE.Euler(...(v||[0,0,0]).map(x=>x*Math.PI/180)));
+  d.keys.forEach(f=>{const k={whole:{q:E(f.turn).toArray(),p:f.move||[0,0,0]}};for(const n in f.bones||{}){const o=nodes[n];if(!o)continue;const w=o.getWorldQuaternion(new THREE.Quaternion());k[n]={q:w.clone().invert().multiply(E(f.bones[n])).multiply(w).toArray(),p:[0,0,0]}}out[Math.round(f.t*10)/10]=k});
+  const end=Math.max(...Object.keys(out).map(Number));if(!(end>=0))throw 0;snap();stop();keys=out;q('at').max=Math.max(1,Math.ceil(end));q('at').value=0;q('atxt').value='';q('atxt').parentNode.hidden=true;seek();draw();q('aplay').click()}
+ catch(e){say('यह जवाब पढ़ा नहीं गया। AI से सिर्फ़ JSON देने को कहो')}};
+// AI चैट से एनिमेशन (Gemini)
+const ui=document.createElement('div');ui.id='ai';ui.hidden=true;
+ui.style.cssText='position:fixed;inset:0;z-index:120;background:#1c1f26;color:#eee;flex-direction:column;padding:6px;gap:6px';
+ui.innerHTML='<div style="display:flex;gap:6px"><button id="iback">←</button><input id="ikey" type="password" placeholder="Gemini API key" style="flex:1;min-width:0"><button id="isee">3D देखो</button></div><div id="ilog" style="flex:1;overflow:auto;white-space:pre-wrap"></div><div style="display:flex;gap:6px"><textarea id="imsg" rows="2" style="flex:1;font:inherit" placeholder="कैसा एनिमेशन चाहिए?"></textarea><button id="isend" class="go">भेजो</button></div><input id="ifile" type="file" hidden>';
+document.body.append(ui);
+const show=v=>{ui.hidden=!v;ui.style.display=v?'flex':'none'};
+try{q('ikey').value=localStorage.getItem('gkey')||''}catch(e){}
+const bubble=(who,t)=>{const d=document.createElement('p');d.textContent=(who?'आप: ':'AI: ')+t;d.style.cssText='margin:6px 0;padding:8px;border-radius:8px;background:'+(who?'#35507a':'#33363f');q('ilog').append(d);q('ilog').scrollTop=1e9;return d};
+let hist=[],info2='';
+function analyse(){restPose();root.updateMatrixWorld(true);const c=nodes.whole.getWorldPosition(new THREE.Vector3()),r=v=>v.toArray().map(x=>+x.toFixed(2));
+ return Object.keys(nodes).filter(n=>n!=='whole').map(n=>{const o=nodes[n],a=o.getWorldPosition(new THREE.Vector3()),k=o.children.find(x=>x.isBone);return n+' parent='+(o.parent.isBone?o.parent.name:'none')+' pos='+JSON.stringify(r(a.clone().sub(c).divideScalar(M)))+(k?' points='+JSON.stringify(r(k.getWorldPosition(new THREE.Vector3()).sub(a).normalize())):'')}).join('\n')}
+const rules=()=>'You are the animation assistant inside a rigging tool. Reply in the language the user writes (usually Hindi). First work out from the bone list which bones are hips, spine, head, arms, hands, legs, feet, and which way the character faces. If the request is unclear, ask one or two short questions and do not output JSON. When clear, say in one or two lines what you will animate, then output ONLY one JSON object: {"keys":[{"t":0,"move":[0,0,0],"turn":[0,0,0],"bones":{"exactBoneName":[x,y,z]}}]}. t = seconds in 0.1 steps, max 20. bones = rotation from rest in degrees about world X,Y,Z (XYZ order), relative to the parent; if the rest pose is a T-pose, lower the arms unless the motion needs them raised. turn = whole model rotation in degrees. move = whole model offset as a fraction of model size. Y is up. Make motion smooth and natural. When asked to change something, output the full updated JSON.\nBones (position relative to model centre as fraction of size, rest direction in world axes):\n'+info2;
+async function ask(){const key=q('ikey').value.trim();let err='';
+ for(const m of ['gemini-3.8-flash','gemini-3.5-flash-lite']){const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:rules()}]},contents:hist})});
+  const d=await res.json();if(res.ok)return (d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');err=res.status+': '+(d.error?.message||'');if(![404,429,500,503].includes(res.status))break}
+ throw new Error(err)}
+q('isend').onclick=async()=>{const t=q('imsg').value.trim();if(!t)return;if(!q('ikey').value.trim())return bubble(0,'पहले ऊपर अपनी Gemini API key डालो (aistudio.google.com से मुफ़्त मिलती है)।');
+ try{localStorage.setItem('gkey',q('ikey').value.trim())}catch(e){}
+ bubble(1,t);q('imsg').value='';hist.push({role:'user',parts:[{text:t}]});const wait=bubble(0,'सोच रहा हूँ…');q('isend').disabled=true;
+ try{const a=await ask();hist.push({role:'model',parts:[{text:a}]});const i=a.indexOf('{');
+  if(i>=0&&a.includes('"keys"')){wait.textContent='AI: '+(a.slice(0,i).replace(/`+(json)?/g,'').trim()||'एनिमेशन बन गया')+'\n(ठीक करना हो तो 💬 दबाकर बताओ)';show(false);q('an').hidden=false;q('atxt').value=a.slice(i,a.lastIndexOf('}')+1);q('amake').onclick()}
+  else wait.textContent='AI: '+a}
+ catch(e){hist.pop();q('imsg').value=t;wait.textContent='AI तक नहीं पहुँचा। '+e.message}
+ q('isend').disabled=false};
+q('iback').onclick=()=>show(false);
+q('isee').onclick=()=>{if(!root)return;show(false);q('an').hidden=false};
+const cb=document.createElement('button');cb.textContent='💬';cb.onclick=()=>{stop();q('an').hidden=true;show(true)};q('aopen').after(cb);
+const hb=document.createElement('button');hb.textContent='🎬 एनिमेशन (AI चैट)';hb.className='go';hb.onclick=()=>{q('ifile').value='';q('ifile').click()};q('cats').after(hb);
+q('ifile').onchange=async e=>{const f=e.target.files[0];if(!f)return;show(true);q('ilog').textContent='';hist=[];const w=bubble(0,'कैरेक्टर जाँच रहा हूँ…');
+ try{const g=await toGLB(f),buf=await g.arrayBuffer(),n=new DataView(buf).getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,n)));
+  if(!(j.skins||[]).length){show(false);alert('इस कैरेक्टर में रिग नहीं है। पहले रिग करो, फिर यहाँ लाना।');cat='man';q('file').onchange({target:{files:[g],value:''}});return}
+  q('an').hidden=false;init();file=g.name.replace(/\.glb$/i,'');await open(buf);q('an').hidden=true;info2=analyse();const B=bonesByRole();
+  w.textContent='AI: जाँच हो गई। '+(Object.keys(nodes).length-1)+' हड्डियाँ मिलीं'+((B.thighL||B.thighR)?', पैर पहचाने':'')+((B.armL||B.armR)?', हाथ पहचाने':'')+'। बताओ कैसा एनिमेशन बनाना है?'}
+ catch(x){w.textContent='AI: यह मॉडल नहीं खुला।'}};
+// बोलकर लिखो
+const mb2=document.createElement('button');mb2.textContent='🎤';mb2.setAttribute('aria-label','बोलकर लिखो');q('isend').before(mb2);let sr=null;
+mb2.onclick=()=>{if(sr)return sr.stop();const S=window.SpeechRecognition||window.webkitSpeechRecognition;if(!S)return bubble(0,'इस ब्राउज़र में बोलकर लिखना नहीं चलता। Chrome में खोलो।');
+ sr=new S();sr.lang='hi-IN';sr.interimResults=true;sr.continuous=false;const before=q('imsg').value;
+ sr.onresult=e=>q('imsg').value=(before+' '+[...e.results].map(r=>r[0].transcript).join('')).trim();
+ sr.onerror=e=>bubble(0,e.error==='not-allowed'?'माइक की इजाज़त नहीं मिली। Chrome की साइट सेटिंग में माइक चालू करो।':'आवाज़ समझ नहीं आई, दोबारा दबाओ।');
+ sr.onend=()=>{sr=null;mb2.textContent='🎤'};mb2.textContent='⏹';sr.start()};
+let cur=null;const old=q('file').onchange;q('file').onchange=async e=>{const f=e.target.files[0];if(!f)return old(e);cur=f;let skin=false;
+ try{const b=await f.arrayBuffer(),n=new DataView(b).getUint32(12,true);skin=!!(JSON.parse(new TextDecoder().decode(new Uint8Array(b,20,n))).skins||[]).length}catch(x){}
+ if(skin&&confirm('इस मॉडल में पहले से हड्डियाँ हैं। सीधे एनिमेशन खोलूँ?\n(Cancel = दोबारा रिग करो)')){q('an').hidden=false;init();file=f.name.replace(/\.glb$/i,'');await open(await f.arrayBuffer());return}
+ return old({target:{files:[f],value:''}})};
+const btn=document.createElement('button');btn.textContent='एनिमेशन';btn.className='go';q('blk').after(btn);
+btn.onclick=async()=>{if(!cur)return;q('an').hidden=false;init();file=cur.name.replace(/\.glb$/i,'');
+ try{if(rig&&!q('test').hidden){reset();new THREE.GLTFExporter().parse(rig,open,()=>say('मॉडल नहीं खुला'),{binary:true,animations:clips})}else await open(await cur.arrayBuffer())}catch(x){say('मॉडल नहीं खुला')}};
+})();
+</script>
+<script>
+// कोई भी 3D फ़ाइल -> GLB
+(()=>{const ORDER=['glb','gltf','fbx','obj','dae','stl','ply'],ext=n=>n.split('.').pop().toLowerCase(),base=n=>n.split(/[\\/]/).pop().toLowerCase();
+async function toGLB(file){let type=ext(file.name),buf=await file.arrayBuffer();const files={};
+ // .z / .gz : दबाई हुई फ़ाइल पहले खोलो, फिर अंदर की चीज़ पहचानो
+ const h=new Uint8Array(buf,0,Math.min(2,buf.byteLength)),zl=h[0]===0x78&&(h[0]*256+h[1])%31===0,gz=h[0]===0x1f&&h[1]===0x8b;
+ if(['z','gz','zz','zlib'].includes(type)||((zl||gz)&&type==='glb')){
+  const u=(gz?fflate.gunzipSync:fflate.unzlibSync)(new Uint8Array(buf));buf=u.slice().buffer;
+  const nm=file.name.replace(/\.(z|gz|zz|zlib)$/i,''),head=new TextDecoder().decode(u.subarray(0,20));
+  type=head.startsWith('glTF')?'glb':head.startsWith('Kaydara')?'fbx':head.trim().startsWith('{')?'gltf':ext(nm);
+  file=new File([buf],nm.replace(/\.(glb|gltf|fbx|obj|dae|stl|ply)$/i,'')+'.'+type);
+  if(type==='glb')return file}
+ if(type==='glb')return file;
+ if(type==='zip'){const z=fflate.unzipSync(new Uint8Array(buf));let main;
+  for(const n in z){files[base(n)]=URL.createObjectURL(new Blob([z[n]]));if(ORDER.includes(ext(n))&&(!main||ORDER.indexOf(ext(n))<ORDER.indexOf(ext(main))))main=n}
+  if(!main)throw 0;type=ext(main);buf=z[main].slice().buffer;if(type==='glb')return new File([buf],file.name.replace(/\.zip$/i,'.glb'))}
+ const man=new THREE.LoadingManager();let busy=false,done;const wait=new Promise(r=>done=r);
+ man.onStart=()=>busy=true;man.onLoad=()=>{busy=false;done()};
+ man.setURLModifier(u=>/^(data|blob):/.test(u)?u:files[base(decodeURIComponent(u))]||u);
+ const text=()=>new TextDecoder().decode(buf),mesh=g=>{if(!g.attributes.normal)g.computeVertexNormals();return new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xbbbbbb,vertexColors:!!g.attributes.color}))};
+ let o,anims;
+ if(type==='gltf'){const g=await new Promise((ok,no)=>new THREE.GLTFLoader(man).parse(text(),'',ok,no));o=g.scene;anims=g.animations}
+ else if(type==='fbx')o=new THREE.FBXLoader(man).parse(buf,'');
+ else if(type==='obj')o=new THREE.OBJLoader(man).parse(text());
+ else if(type==='dae'){const d=new THREE.ColladaLoader(man).parse(text(),'');o=d.scene}
+ else if(type==='stl')o=mesh(new THREE.STLLoader().parse(buf));
+ else if(type==='ply')o=mesh(new THREE.PLYLoader().parse(buf));
+ else throw 0;
+ if(busy)await Promise.race([wait,new Promise(r=>setTimeout(r,8000))]);
+ o.traverse(m=>[].concat(m.material||[]).forEach(mt=>{for(const k in mt){const t=mt[k];if(t&&t.isTexture&&!(t.image&&t.image.width))mt[k]=null}}));
+ o.traverse(m=>{if(!m.material)return;const f=x=>x.isMeshStandardMaterial||x.isMeshBasicMaterial?x:new THREE.MeshStandardMaterial({name:x.name,color:x.color,map:x.map,normalMap:x.normalMap||null,emissive:x.emissive||0,emissiveMap:x.emissiveMap||null,transparent:x.transparent,opacity:x.opacity,alphaTest:x.alphaTest,side:x.side,vertexColors:x.vertexColors,roughness:.7,metalness:0});m.material=Array.isArray(m.material)?m.material.map(f):f(m.material)});
+ const out=await new Promise((ok,no)=>new THREE.GLTFExporter().parse(o,ok,no,{binary:true,animations:anims||o.animations||[]}));
+ return new File([out],file.name.replace(/\.[^.]+$/,'')+'.glb')}
+window.toGLB=toGLB;
+for(const id of ['file','dfile','dfile2','afile']){const el=document.getElementById(id),h=el.onchange;
+ el.onchange=async e=>{const f=e.target.files[0];if(!f)return;let g;
+  try{g=await toGLB(f)}catch(err){return alert('यह फ़ाइल नहीं खुली। GLB, GLTF, FBX, OBJ, STL, PLY, DAE, ZIP या .z चुनो।')}
+  e.target.value='';h({target:{files:[g],value:''}})}}})();
+</script>
+<script>if(window.THREE&&THREE.TransformControls&&window.fflate&&document.getElementById('cats').childElementCount)document.getElementById('warn').remove();</script>
+<script>
+// चुनते ही अनुमान, फिर "छोटा करो"
+(()=>{const run=$('many').onchange,est=document.createElement('p'),go=document.createElement('button');let files=[],info=[];
+est.style.whiteSpace='pre-line';go.textContent='छोटा करो';go.className='go';go.hidden=true;$('smsg').before(est,go);
+const mb=n=>(n/1048576).toFixed(1);
+function show(){if(!info.length)return;const keep=+$('keep').value/100,pct=+$('tex').value/100;let a=0,b=0;
+ const L=info.map(x=>{const img=x.img.reduce((t,m)=>t+m.n*Math.min(1,Math.max(pct,16/m.dim)**2),0),e=Math.min(x.size,(x.size-x.imgBytes)*keep+img);a+=x.size;b+=e;return `${x.name}: ${mb(x.size)} → लगभग ${mb(e)} MB`});
+ est.textContent=`कुल: ${mb(a)} → लगभग ${mb(b)} MB (अनुमान)\n`+L.join('\n')}
+async function read(f){const buf=await f.arrayBuffer(),x={name:f.name,size:f.size,img:[],imgBytes:0};
+ try{const n=new DataView(buf).getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,n)));
+  for(const m of j.images||[]){if(m.bufferView===undefined)continue;const v=j.bufferViews[m.bufferView],url=URL.createObjectURL(new Blob([new Uint8Array(buf,28+n+(v.byteOffset||0),v.byteLength)],{type:m.mimeType})),im=new Image();im.src=url;await im.decode();x.img.push({n:v.byteLength,dim:Math.max(im.width,im.height)});x.imgBytes+=v.byteLength;URL.revokeObjectURL(url)}}catch(e){}
+ return x}
+$('many').onchange=async e=>{files=[...e.target.files];if(!files.length)return;go.hidden=true;$('save').hidden=true;$('smsg').textContent='';est.textContent='साइज़ जाँच रहा हूँ…';info=[];const L=[];for(const f of files)L.push(await read(f));info=L;go.hidden=false;show()};
+const redo=()=>{show();$('save').hidden=true;$('smsg').textContent=''};$('keep').addEventListener('input',redo);$('tex').addEventListener('input',redo);
+go.onclick=async()=>{go.disabled=true;await run({target:{files}});go.disabled=false}})();
+</script>
+</body></html>
